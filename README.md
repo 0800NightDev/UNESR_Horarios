@@ -1,10 +1,84 @@
-# UNESR — Sistema de Oferta Académica y Horarios
+<p align="center">
+  <img src="assets/UNESR.png" alt="Logo de la UNESR" width="128">
+</p>
 
-Núcleo Palo Verde · Periodo 2026-2
+<h1 align="center">UNESR · Sistema de Oferta Académica y Horarios</h1>
+
+<p align="center">
+  <b>Universidad Nacional Experimental Simón Rodríguez</b><br>
+  Núcleo Palo Verde · Periodo 2026-2
+</p>
+
+<p align="center">
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white">
+  <img alt="Flask" src="https://img.shields.io/badge/Flask-3.1-000000?logo=flask&logoColor=white">
+  <img alt="SQLite" src="https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white">
+  <img alt="Supabase opcional" src="https://img.shields.io/badge/Supabase-opcional-3ECF8E?logo=supabase&logoColor=white">
+  <img alt="PyInstaller" src="https://img.shields.io/badge/PyInstaller-6-FFD43B?logo=python&logoColor=black">
+  <img alt="Windows y Linux" src="https://img.shields.io/badge/Windows%20%7C%20Linux-escritorio-0F172A">
+</p>
+
+<p align="center">
+  <a href="#capturas-del-sistema"><b>📸 Capturas del sistema</b></a> ·
+  <a href="#5-generar-el-ejecutable-guía-para-el-equipo"><b>🛠 Crear el ejecutable</b></a> ·
+  <a href="#9-tecnologías-y-documentación"><b>📚 Lenguajes y documentación</b></a> ·
+  <a href="#3-instalación-y-arranque"><b>🚀 Instalación y arranque</b></a>
+</p>
+
+---
 
 Reescritura limpia del sistema original (Flet + Flask + SQLite) en una sola
 aplicación **Flask + pywebview**, empaquetable con **PyInstaller** en Windows y
 Linux, con **Supabase** como backend opcional y SQLite como respaldo local.
+Incluye autenticación local de usuarios, panel con estadísticas y colisiones,
+carga individual o múltiple de materias, cuadro de horarios por carrera,
+gestión de docentes/ambientes y reportes imprimibles.
+
+---
+
+## Capturas del sistema
+
+Capturas reales de la interfaz, tomadas con la base de demostración incluida.
+Las cifras pueden variar según los datos cargados en tu instalación. Pulsa
+cualquier imagen para verla en tamaño completo.
+
+<p align="center">
+  <a href="assets/capturas/02-dashboard.png">
+    <img src="assets/capturas/02-dashboard.png" alt="Dashboard del sistema UNESR" width="100%">
+  </a>
+  <br>
+  <sub><b>Dashboard:</b> estadísticas, colisiones actuales, accesos rápidos y estado del sistema.</sub>
+</p>
+
+| Login | Horarios por carrera |
+|:---:|:---:|
+| [![Pantalla de inicio de sesión](assets/capturas/01-login.png)](assets/capturas/01-login.png) | [![Cuadro de horarios por carrera](assets/capturas/03-horarios.png)](assets/capturas/03-horarios.png) |
+| Inicio de sesión con logo institucional y tema claro/oscuro. | Cuadro Lunes–Sábado × franjas, con edición y colisiones en rojo. |
+
+| Nueva Carga | Docentes |
+|:---:|:---:|
+| [![Formulario de nueva carga académica](assets/capturas/04-nueva-carga.png)](assets/capturas/04-nueva-carga.png) | [![Gestión de docentes](assets/capturas/05-docentes.png)](assets/capturas/05-docentes.png) |
+| Ficha individual, carga múltiple e importación de archivos. | Búsqueda instantánea, filtros por condición y bloqueos de horario. |
+
+| Ambientes | Carreras y pensum |
+|:---:|:---:|
+| [![Inventario de ambientes](assets/capturas/06-ambientes.png)](assets/capturas/06-ambientes.png) | [![Pensum por carrera](assets/capturas/07-carreras.png)](assets/capturas/07-carreras.png) |
+| 41 salones oficiales con capacidad, edificio y clases asignadas. | Pensum completo por carrera, sin recortes ni materias hardcodeadas. |
+
+<p align="center">
+  <a href="assets/capturas/08-dashboard-oscuro.png">
+    <img src="assets/capturas/08-dashboard-oscuro.png" alt="Dashboard en tema oscuro" width="82%">
+  </a>
+  <br>
+  <sub><b>Tema oscuro:</b> se conserva entre sesiones y respeta <code>prefers-reduced-motion</code>.</sub>
+</p>
+
+**Enlaces rápidos:**
+[Crear el ejecutable](#5-generar-el-ejecutable-guía-para-el-equipo) ·
+[Documentación de los lenguajes utilizados](#9-tecnologías-y-documentación) ·
+[Instalación](#3-instalación-y-arranque) ·
+[Base de datos](#4-base-de-datos) ·
+[Pruebas](#6-pruebas)
 
 ---
 
@@ -110,7 +184,9 @@ UNESR_TEST_BRANCH/
 │   ├── normalizar_ambientes.py  # deja solo los 41 salones oficiales
 │   └── build_exe.py
 ├── data/                # BD semilla, plan de estudio y oferta
-├── assets/UNESR.png
+├── assets/
+│   ├── UNESR.png        # Logo institucional
+│   └── capturas/        # Capturas usadas en este README
 ├── tests/               # 41 pruebas automatizadas
 ├── main.py              # Entry point (Flask + pywebview)
 ├── .env.example
@@ -553,7 +629,9 @@ git add . && git commit -m "Rewrite del sistema UNESR" && git push
   las deja visibles con su motivo y ofrece reasignación manual por clase en
   `/horarios`. Tras regenerar, pueden quedar bloques pendientes si no hay
   ambiente libre; el motivo se muestra en los avisos.
-- No hay autenticación: el sistema está pensado para uso local/intranet.
+- La autenticación es local (tabla `usuarios`, contraseñas con hash de Werkzeug)
+  y está pensada para uso local/intranet. El primer usuario se crea desde
+  `/registro`; no hay recuperación de contraseña ni roles avanzados.
 - Si al reimportar el plan aparecía `409 duplicate key ... (Ética, Valores y
   Autobiografía, ...)`, estaba corregido: `_rest_val()` ya no envuelve entre
   comillas los valores con coma/paréntesis/punto en los filtros PostgREST.
@@ -564,3 +642,32 @@ git add . && git commit -m "Rewrite del sistema UNESR" && git push
 - En modo `--server` el servidor corre en el hilo principal; con Supabase la
   primera petición tarda más y el sondeo de arranque ahora tiene margen
   suficiente (antes el programa se cerraba solo).
+
+---
+
+## 9. Tecnologías y documentación
+
+El sistema está construido con tecnologías abiertas y sin dependencias nativas
+frágiles. Estos son los lenguajes, bibliotecas y servicios que se usan, con el
+enlace a su documentación oficial:
+
+| Lenguaje / tecnología | Uso en el proyecto | Documentación oficial |
+|---|---|---|
+| **Python 3.11 / 3.12** | Backend, scripts de importación, pruebas y empaquetado | <https://docs.python.org/es/3/> |
+| **Flask** | Servidor local, rutas web y API JSON | <https://flask.palletsprojects.com/en/stable/> |
+| **Jinja2** | Plantillas HTML de la interfaz | <https://jinja.palletsprojects.com/en/stable/> |
+| **HTML5** | Estructura de las vistas y formularios | <https://developer.mozilla.org/es/docs/Web/HTML> |
+| **CSS3** | Estilos, tema claro/oscuro, responsive y accesibilidad | <https://developer.mozilla.org/es/docs/Web/CSS> |
+| **JavaScript** (vanilla) | Búsqueda, filtros, borradores, tema y modales | <https://developer.mozilla.org/es/docs/Web/JavaScript> |
+| **SQL / SQLite** | Base de datos local y respaldo sin servidor | <https://www.sqlite.org/lang.html> |
+| **PostgreSQL** | Esquema de la base de datos en Supabase | <https://www.postgresql.org/docs/> |
+| **Supabase / PostgREST** | Backend opcional por HTTPS (sin DLLs ni `psycopg`) | <https://supabase.com/docs> · <https://postgrest.org/en/stable/> |
+| **pywebview** | Ventana nativa de escritorio (WebView2, GTK o Qt) | <https://pywebview.flowrl.com/> |
+| **PyInstaller** | Generación del ejecutable para Windows y Linux | <https://pyinstaller.org/en/stable/> |
+| **openpyxl** | Importación del plan de estudio en Excel (`.xlsx`) | <https://openpyxl.readthedocs.io/en/stable/> |
+| **Poppler / `pdftotext`** | Extracción del pensum desde los PDF de los PNF | <https://poppler.freedesktop.org/> |
+| **Git / GitHub** | Control de versiones y publicación del repositorio | <https://git-scm.com/doc> |
+
+> Para compilar el ejecutable de tu sistema sigue la
+> [guía paso a paso](#5-generar-el-ejecutable-guía-para-el-equipo).
+> Para volver a las capturas, usa [Capturas del sistema](#capturas-del-sistema).
