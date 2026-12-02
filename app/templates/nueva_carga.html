@@ -1,6 +1,14 @@
 {% extends "base.html" %}{% block content %}
-<h2>Nueva Carga Académica</h2>
-<p class="sub">Registre un curso o cargue tantas materias como necesite a la vez. Los datos del docente (cédula, teléfono, título, correo y condición) se autocompletan automáticamente y su borrador se conserva intacto aunque visite otras pestañas del sistema.</p>
+<div class="vista-head" style="margin-bottom:10px">
+  <div>
+    <h2>Nueva Carga Académica</h2>
+    <p class="sub" style="margin:0">Registre un curso o cargue tantas materias como necesite a la vez. Los datos del docente (cédula, teléfono, título, correo y condición) se autocompletan automáticamente y su borrador se conserva intacto aunque visite otras pestañas del sistema.</p>
+  </div>
+  <button type="button" class="btn btn-light" id="btn-abrir-guia" onclick="abrir('modal-guia-carga')" title="Ver guía paso a paso de campos y modos de registro">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    Guía paso a paso
+  </button>
+</div>
 
 <style>
 .auto-llenado{border-color:#059669!important;background:#f0fdf4!important;transition:background .35s,border-color .35s}
@@ -115,6 +123,30 @@ html[data-theme="dark"] .hp-cell.seleccionado.ocupado{background:#7f1d1d;border:
 .hp-extra-form label{display:inline-flex;align-items:center;gap:4px;margin:0;font-size:11px;color:var(--text-soft);font-weight:600}
 .hp-extra-form input[type=time]{height:30px;padding:3px 6px;font-size:12px;width:auto;min-width:112px}
 .hp-hidden-inputs{display:none}
+.guia-modal .card{width:min(760px,95vw)}
+.guia-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;border-bottom:1px solid var(--border);padding-bottom:10px}
+.guia-tab{border:1px solid var(--border);background:var(--surface-2);color:var(--text-soft);border-radius:8px;padding:7px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.guia-tab.activa{background:var(--primary);color:#fff;border-color:var(--primary)}
+.rm-track{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px;padding:4px 0}
+.rm-line{position:absolute;top:21px;left:12.5%;right:12.5%;height:3px;background:var(--border);border-radius:99px;z-index:0}
+.rm-line-fill{height:100%;width:0;background:var(--primary);border-radius:99px;transition:width .28s cubic-bezier(.22,1,.36,1)}
+.rm-node{position:relative;z-index:1;border:0;background:transparent;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;color:var(--muted);transition:color .18s}
+.rm-dot{width:34px;height:34px;border-radius:99px;background:var(--surface);border:2px solid var(--border-strong);color:var(--text-soft);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;transition:background .2s,border-color .2s,color .2s,transform .18s,box-shadow .2s}
+.rm-node:hover .rm-dot{border-color:var(--primary);transform:scale(1.06)}
+.rm-node.done .rm-dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.rm-node.active{color:var(--dark);font-weight:700}
+.rm-node.active .rm-dot{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 0 0 4px var(--primary-soft);transform:scale(1.08)}
+.rm-lbl{font-size:11px;line-height:1.25;text-align:center;max-width:120px}
+.rm-stage{border:1px solid var(--border);background:var(--surface-3);border-radius:12px;padding:16px;min-height:168px;animation:unesrFadeUp .2s ease}
+.rm-stage-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.rm-stage h4{margin:0;font-size:16px;color:var(--dark)}
+.rm-stage p{margin:0 0 12px;font-size:13px;color:var(--text-soft);line-height:1.5}
+.rm-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.rm-chip{font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--surface);border:1px solid var(--border-strong);color:var(--text-soft)}
+.rm-chip.req{background:var(--primary-soft);border-color:var(--primary);color:var(--primary-soft-text)}
+.rm-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+.rm-nav{display:flex;gap:8px;align-items:center}
+@media(max-width:560px){.rm-lbl{font-size:11px}.rm-dot{width:28px;height:28px;font-size:12px}.rm-line{top:18px}}
 </style>
 
 <!-- Datalists compartidos (catálogos existentes intactos) -->
@@ -463,6 +495,235 @@ html[data-theme="dark"] .hp-cell.seleccionado.ocupado{background:#7f1d1d;border:
     </div>
   </div>
 </template>
+
+<!-- Modal: Roadmap interactivo de Nueva Carga -->
+<div class="modal guia-modal" id="modal-guia-carga" role="dialog" aria-modal="true" aria-labelledby="tit-guia-carga">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h3 id="tit-guia-carga" style="margin:0">Roadmap interactivo — Nueva Carga Académica</h3>
+      <button type="button" class="btn-icon" onclick="cerrar('modal-guia-carga')" aria-label="Cerrar">✕</button>
+    </div>
+    <p class="sub" style="margin-bottom:12px">Haga clic en cada hito del recorrido o use <b>Siguiente</b> para explorar los campos y modos de registro.</p>
+
+    <div class="guia-tabs" role="tablist">
+      <button type="button" class="guia-tab activa" data-guia="campos" onclick="seleccionarModoRoadmap('campos')">1. Campos del formulario</button>
+      <button type="button" class="guia-tab" data-guia="individual" onclick="seleccionarModoRoadmap('individual')">2. Ficha individual</button>
+      <button type="button" class="guia-tab" data-guia="multiple" onclick="seleccionarModoRoadmap('multiple')">3. Carga múltiple</button>
+    </div>
+
+    <div class="rm-track" id="rm-track">
+      <div class="rm-line" aria-hidden="true"><div class="rm-line-fill" id="rm-line-fill"></div></div>
+    </div>
+
+    <div class="rm-stage" id="rm-stage" aria-live="polite"></div>
+
+    <div class="rm-footer">
+      <div class="rm-nav">
+        <button type="button" class="btn btn-light btn-sm" id="rm-prev" onclick="moverRoadmap(-1)">← Anterior</button>
+        <button type="button" class="btn btn-primary btn-sm" id="rm-next" onclick="moverRoadmap(1)">Siguiente →</button>
+      </div>
+      <div class="rm-nav">
+        <button type="button" class="btn btn-success btn-sm" id="rm-action" onclick="ejecutarAccionRoadmap()">Ir a esta sección</button>
+        <button type="button" class="btn btn-light btn-sm" onclick="cerrar('modal-guia-carga')">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var ROADMAPS = {
+    campos: [
+      {
+        corto: 'Docente',
+        titulo: 'Datos del docente',
+        desc: 'Escriba o seleccione el nombre del docente. Si ya existe en el sistema, sus datos y disponibilidad horaria se autocompletan al instante.',
+        chips: [{ txt: 'Docente * (obligatorio)', req: true }, { txt: 'Cédula (V-/E-)' }, { txt: 'Teléfono (opcional)' }, { txt: 'Título (opcional)' }, { txt: 'Correo' }, { txt: 'Condición' }],
+        tab: 'individual',
+        focusId: 'profesor'
+      },
+      {
+        corto: 'Materia',
+        titulo: 'Carrera y materia del pensum',
+        desc: 'Elija la carrera para filtrar las materias registradas en su pensum. Al seleccionar la materia se cargan automáticamente el código, U.C., semestre y horas máximas.',
+        chips: [{ txt: 'Carrera * (obligatoria)', req: true }, { txt: 'Materia * (obligatoria)', req: true }, { txt: 'Código (auto)' }, { txt: 'Semestre' }, { txt: 'U.C.' }, { txt: 'Horas (editable)' }],
+        tab: 'individual',
+        focusId: 'carrera-individual'
+      },
+      {
+        corto: 'Ambiente',
+        titulo: 'Ambiente y clase compartida',
+        desc: 'Puede sugerir un ambiente específico o dejarlo vacío para que el asignador elija uno disponible. Marque «Clase compartida» si el docente atiende dos secciones en el mismo bloque.',
+        chips: [{ txt: 'Sección (Sección A)' }, { txt: 'Ambiente preferido (opcional)' }, { txt: 'Clase compartida' }],
+        tab: 'individual',
+        focusId: 'ambiente'
+      },
+      {
+        corto: 'Horario',
+        titulo: 'Cuadrícula interactiva de horario',
+        desc: 'Haga clic en los bloques semanales (07:00 AM a 06:45 PM). En verde verá la disponibilidad libre del docente y en ámbar sus bloques ya ocupados. Puede editar horas con ✎.',
+        chips: [{ txt: 'Bloques semanales *', req: true }, { txt: 'Verde = libre' }, { txt: 'Ámbar = ocupado' }, { txt: 'Editable con ✎' }],
+        tab: 'individual',
+        focusId: 'ind-bloques-box'
+      }
+    ],
+    individual: [
+      {
+        corto: '1. Docente',
+        titulo: 'Paso 1: Identifique al docente',
+        desc: 'Ingrese el nombre del docente en la Ficha individual. Si es nuevo, puede añadir opcionalmente su cédula, teléfono, título académico, correo y condición.',
+        chips: [{ txt: 'Docente *', req: true }, { txt: 'Autocompletado activo' }, { txt: 'Borrador automático' }],
+        tab: 'individual',
+        focusId: 'profesor'
+      },
+      {
+        corto: '2. Materia',
+        titulo: 'Paso 2: Seleccione carrera y materia',
+        desc: 'Elija la carrera y luego la materia. Revise que las horas semanales coincidan con el pensum (o edítelas manualmente si requiere una excepción).',
+        chips: [{ txt: 'Carrera *', req: true }, { txt: 'Materia *', req: true }, { txt: 'Horas editables' }],
+        tab: 'individual',
+        focusId: 'carrera-individual'
+      },
+      {
+        corto: '3. Bloques',
+        titulo: 'Paso 3: Marque los días y horas',
+        desc: 'Pulse sobre los recuadros del horario para seleccionar los bloques de clase. El contador superior muestra cuántas horas ha seleccionado frente al máximo de la materia.',
+        chips: [{ txt: 'Mínimo 1 bloque *', req: true }, { txt: 'Control de límite de horas' }],
+        tab: 'individual',
+        focusId: 'ind-bloques-box'
+      },
+      {
+        corto: '4. Guardar',
+        titulo: 'Paso 4: Guarde y asigne al horario',
+        desc: 'Presione «Guardar y asignar al horario». El sistema validará bloqueos activos y conflictos, asignará ambiente automáticamente y guardará un respaldo previo.',
+        chips: [{ txt: 'Validación de choques' }, { txt: 'Respaldo automático' }],
+        tab: 'individual',
+        focusId: 'form-individual'
+      }
+    ],
+    multiple: [
+      {
+        corto: '1. Pestaña',
+        titulo: 'Paso 1: Abra «Carga múltiple manual»',
+        desc: 'Use este modo cuando necesite cargar varias materias o secciones a la vez en una sola operación, con guardado automático de borrador.',
+        chips: [{ txt: 'Sin límite de filas' }, { txt: 'Borrador persistente' }],
+        tab: 'multiple',
+        focusId: 'panel-multiple'
+      },
+      {
+        corto: '2. Tarjetas',
+        titulo: 'Paso 2: Agregue materias fácilmente',
+        desc: 'Use «＋ Agregar materia» para una fila en blanco o «⧉ Otra materia (mismo docente)» para duplicar docente, cédula, teléfono, título, correo y carrera.',
+        chips: [{ txt: '＋ Agregar materia' }, { txt: '⧉ Mismo docente' }, { txt: 'Contraer / Expandir' }],
+        tab: 'multiple',
+        focusId: 'agregar-fila'
+      },
+      {
+        corto: '3. Choques',
+        titulo: 'Paso 3: Verifique horarios entre tarjetas',
+        desc: 'Mientras selecciona bloques en una tarjeta, las demás tarjetas del mismo docente marcan en ámbar los horarios ya ocupados para evitar solapamientos.',
+        chips: [{ txt: 'Detección en vivo' }, { txt: 'Ámbar = ocupado en otra fila' }],
+        tab: 'multiple',
+        focusId: 'filas-multiple'
+      },
+      {
+        corto: '4. Envío',
+        titulo: 'Paso 4: Guarde todo o solo las válidas',
+        desc: 'Pulse «Guardar carga múltiple». Si alguna tarjeta presenta un error, se resaltará y podrá guardar las tarjetas válidas sin perder las que deba corregir.',
+        chips: [{ txt: 'Guardado parcial seguro' }, { txt: 'Asignación automática' }],
+        tab: 'multiple',
+        focusId: 'btn-guardar-multi'
+      }
+    ]
+  };
+
+  var modoActual = 'campos';
+  var pasoActual = 0;
+
+  function renderRoadmap() {
+    var pasos = ROADMAPS[modoActual] || ROADMAPS.campos;
+    if (pasoActual < 0) pasoActual = 0;
+    if (pasoActual >= pasos.length) pasoActual = pasos.length - 1;
+
+    document.querySelectorAll('.guia-tab').forEach(function(b) {
+      b.classList.toggle('activa', b.dataset.guia === modoActual);
+    });
+
+    var track = document.getElementById('rm-track');
+    track.querySelectorAll('.rm-node').forEach(function(n) { n.remove(); });
+    pasos.forEach(function(p, i) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rm-node' + (i < pasoActual ? ' done' : '') + (i === pasoActual ? ' active' : '');
+      if (i === pasoActual) btn.setAttribute('aria-current', 'step');
+      btn.innerHTML = '<span class="rm-dot">' + (i < pasoActual ? '✓' : (i + 1)) + '</span>' +
+        '<span class="rm-lbl">' + p.corto + '</span>';
+      btn.addEventListener('click', function() { pasoActual = i; renderRoadmap(); });
+      track.appendChild(btn);
+    });
+
+    var fill = document.getElementById('rm-line-fill');
+    if (fill) {
+      var pct = pasos.length > 1 ? (pasoActual / (pasos.length - 1)) * 100 : 100;
+      fill.style.width = pct + '%';
+    }
+
+    var actual = pasos[pasoActual];
+    var stage = document.getElementById('rm-stage');
+    stage.innerHTML =
+      '<div class="rm-stage-head">' +
+        '<h4>' + actual.titulo + '</h4>' +
+        '<span class="badge">Paso ' + (pasoActual + 1) + ' de ' + pasos.length + '</span>' +
+      '</div>' +
+      '<p>' + actual.desc + '</p>' +
+      '<div class="rm-chips">' +
+        actual.chips.map(function(c) {
+          return '<span class="rm-chip' + (c.req ? ' req' : '') + '">' + c.txt + '</span>';
+        }).join('') +
+      '</div>';
+
+    document.getElementById('rm-prev').disabled = pasoActual === 0;
+    var btnNext = document.getElementById('rm-next');
+    btnNext.disabled = pasoActual >= pasos.length - 1;
+    btnNext.textContent = pasoActual >= pasos.length - 1 ? 'Completado ✓' : 'Siguiente →';
+  }
+
+  window.seleccionarModoRoadmap = function(modo) {
+    modoActual = modo;
+    pasoActual = 0;
+    renderRoadmap();
+  };
+
+  window.moverRoadmap = function(delta) {
+    pasoActual += delta;
+    renderRoadmap();
+  };
+
+  window.ejecutarAccionRoadmap = function() {
+    var pasos = ROADMAPS[modoActual] || ROADMAPS.campos;
+    var actual = pasos[pasoActual];
+    cerrar('modal-guia-carga');
+    if (actual && actual.tab) {
+      var tabBtn = document.getElementById('btn-tab-' + actual.tab);
+      if (tabBtn) tabBtn.click();
+    }
+    if (actual && actual.focusId) {
+      setTimeout(function() {
+        var el = document.getElementById(actual.focusId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (typeof el.focus === 'function' && /INPUT|SELECT|BUTTON/.test(el.tagName)) el.focus();
+        }
+      }, 120);
+    }
+  };
+
+  var mg = document.getElementById('modal-guia-carga');
+  if (mg) mg.addEventListener('click', function(e) { if (e.target.id === 'modal-guia-carga') cerrar('modal-guia-carga'); });
+  document.addEventListener('keydown', function(e) { if (e.key === 'Escape') cerrar('modal-guia-carga'); });
+  renderRoadmap();
+})();
+</script>
 
 <script>
 (function () {

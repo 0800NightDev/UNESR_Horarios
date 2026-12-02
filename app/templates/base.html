@@ -53,36 +53,66 @@ html[data-theme="dark"]{
 }
 
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;transition:background .2s,color .2s}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;transition:background-color .32s ease,color .32s ease}
+html.theme-anim body,html.theme-anim .sidebar,html.theme-anim .topbar,html.theme-anim .card,html.theme-anim .stat,html.theme-anim input,html.theme-anim select,html.theme-anim textarea,html.theme-anim th,html.theme-anim td,html.theme-anim .btn-light,html.theme-anim .btn-menu,html.theme-anim .btn-tema,html.theme-anim .pill,html.theme-anim .badge,html.theme-anim footer{transition:background-color .35s cubic-bezier(.22,1,.36,1),color .35s cubic-bezier(.22,1,.36,1),border-color .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease!important}
+.theme-ico{display:inline-flex;align-items:center;justify-content:center;transition:transform .4s cubic-bezier(.22,1,.36,1)}
+html.theme-anim .theme-ico{transform:rotate(180deg) scale(1.15)}
+.nav-ico{width:17px;height:17px;flex:0 0 17px;display:inline-flex;align-items:center;justify-content:center;opacity:.82;transition:transform .16s ease,opacity .16s ease}
+.nav a:hover .nav-ico,.nav a.active .nav-ico{opacity:1;transform:scale(1.06)}
+.nav-sec-title{display:inline-flex;align-items:center;gap:7px}
+.nav-sec-ico{width:14px;height:14px;opacity:.75;flex:0 0 14px}
 a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
-.sidebar{position:fixed;inset:0 auto 0 0;width:250px;background:var(--surface);border-right:1px solid var(--border);padding:18px 14px;z-index:30;overflow-y:auto}
-.brand{display:flex;gap:11px;align-items:center;margin-bottom:16px;padding:4px;color:var(--dark)}
-.brand img{width:44px;height:44px;object-fit:contain;border-radius:8px;background:#fff;padding:2px}
+.sidebar{position:fixed;inset:0 auto 0 0;width:274px;background:var(--surface);border-right:1px solid var(--border);padding:16px 14px;z-index:45;overflow-y:auto;display:flex;flex-direction:column;transform:translateX(-100%);transition:transform .26s cubic-bezier(.22,1,.36,1),box-shadow .26s ease}
+body.sidebar-open .sidebar{transform:translateX(0);box-shadow:0 18px 48px rgba(2,6,23,.28)}
+.sidebar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+.sidebar-close{border:1px solid var(--border);background:var(--btn-light-bg);color:var(--btn-light-text);border-radius:8px;width:32px;height:32px;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;transition:background .15s,transform .12s}
+.sidebar-close:hover{background:var(--btn-light-hover);transform:scale(1.04)}
+.sidebar-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.36);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);opacity:0;pointer-events:none;z-index:40;transition:opacity .24s ease}
+body.sidebar-open .sidebar-backdrop{opacity:1;pointer-events:auto}
+.brand{display:flex;gap:11px;align-items:center;padding:4px;color:var(--dark);min-width:0}
+.brand img{width:42px;height:42px;object-fit:contain;border-radius:8px;background:#fff;padding:2px;flex:0 0 auto}
 .brand strong{display:block;font-size:15px;color:var(--dark)}.brand small{color:var(--muted);font-size:11px}
-.pill{display:inline-flex;align-items:center;max-width:100%;background:var(--pill-bg);border:1px solid var(--pill-border);color:var(--pill-text);border-radius:99px;font-size:12px;line-height:1.2;padding:6px 12px;margin-bottom:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.caption{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin:12px 10px 8px}
-.nav a{display:flex;gap:11px;align-items:center;border-radius:10px;color:var(--text-soft);font-size:13px;padding:10px 12px;margin:2px 0;transition:background .12s,color .12s}
-.nav a:hover,.nav a.active{background:var(--primary-soft);color:var(--primary-soft-text);text-decoration:none;font-weight:600}
-.frame{margin-left:250px;min-height:100vh}
-.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 26px;display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:20}
-.topbar h1{font-size:15px;margin:0;color:var(--dark)}.topbar p{margin:3px 0 0;color:var(--muted);font-size:12px}
+.pill{display:inline-flex;align-items:center;max-width:100%;background:var(--pill-bg);border:1px solid var(--pill-border);color:var(--pill-text);border-radius:99px;font-size:12px;line-height:1.2;padding:6px 12px;margin-bottom:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-section{margin-bottom:6px;border-radius:10px}
+.nav-section-btn{width:100%;border:0;background:transparent;color:var(--muted);font:inherit;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:background .15s,color .15s}
+.nav-section-btn:hover{background:var(--surface-2);color:var(--dark)}
+.nav-section-chev{font-size:12px;transition:transform .22s cubic-bezier(.22,1,.36,1)}
+.nav-section.collapsed .nav-section-chev{transform:rotate(-90deg)}
+.nav-section-body{display:grid;grid-template-rows:1fr;transition:grid-template-rows .24s cubic-bezier(.22,1,.36,1)}
+.nav-section.collapsed .nav-section-body{grid-template-rows:0fr}
+.nav-section-inner{overflow:hidden}
+.nav a{display:flex;gap:11px;align-items:center;border-radius:10px;color:var(--text-soft);font-size:13px;padding:9px 12px;margin:2px 0;transition:background .15s,color .15s,transform .15s}
+.nav a:hover{background:var(--primary-soft);color:var(--primary-soft-text);text-decoration:none;transform:translateX(2px)}
+.nav a.active{background:var(--primary-soft);color:var(--primary-soft-text);text-decoration:none;font-weight:600;box-shadow:inset 3px 0 0 var(--primary)}
+.frame{margin-left:0;min-height:100vh;transition:filter .24s ease,transform .24s ease}
+body.sidebar-open .frame{filter:blur(3px);transform:scale(.996);pointer-events:none;user-select:none}
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;gap:14px;position:sticky;top:0;z-index:20}
+.topbar-left{display:flex;align-items:center;gap:14px;min-width:0}
+.btn-menu{border:1px solid var(--border-strong);background:var(--btn-light-bg);color:var(--btn-light-text);border-radius:10px;padding:8px 13px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;transition:background .15s,border-color .15s,transform .12s}
+.btn-menu:hover{background:var(--btn-light-hover);border-color:var(--primary)}
+.btn-menu:active{transform:scale(.97)}
+.topbar h1{font-size:15px;margin:0;color:var(--dark)}.topbar p{margin:2px 0 0;color:var(--muted);font-size:12px}
 .topbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.btn-tema{border:1px solid var(--border-strong);background:var(--btn-light-bg);color:var(--btn-light-text);border-radius:99px;padding:7px 13px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s,border-color .15s}
-.btn-tema:hover{background:var(--btn-light-hover)}
-.content{padding:24px 26px 40px;max-width:1600px}
+.btn-tema{border:1px solid var(--border-strong);background:var(--btn-light-bg);color:var(--btn-light-text);border-radius:99px;padding:7px 13px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s,border-color .15s,transform .12s}
+.btn-tema:hover{background:var(--btn-light-hover)}.btn-tema:active{transform:scale(.97)}
+.content{padding:24px 28px 44px;max-width:1420px;margin:0 auto;animation:unesrFadeUp .22s ease}
+@keyframes unesrFadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes unesrPopIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
 h2{font-size:20px;margin:0 0 4px;color:var(--dark)}h3{font-size:15px;margin:0 0 10px;color:var(--dark)}.sub{color:var(--muted);margin:0 0 20px;font-size:13px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:18px;margin-bottom:18px;box-shadow:var(--shadow)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:18px;margin-bottom:18px;box-shadow:var(--shadow);transition:box-shadow .18s ease,border-color .18s ease}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:22px}
-.stat{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:16px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:16px;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
+.stat:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(15,23,42,.08);border-color:var(--border-strong)}
 .stat b{display:block;font-size:26px;color:var(--primary)}.stat span{color:var(--muted);font-size:12px}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px}
 label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--text-soft)}
-input,select,textarea{border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;background:var(--surface);color:var(--dark)}
+input,select,textarea{border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;background:var(--surface);color:var(--dark);transition:border-color .15s,box-shadow .15s}
 input::placeholder,textarea::placeholder{color:var(--muted)}
 input:focus,select:focus{outline:2px solid #93c5fd;border-color:var(--primary)}
 input[type=checkbox]{width:auto;flex:0 0 auto;margin:0;padding:0;border:0;border-radius:3px;accent-color:var(--primary)}
 label.chk,.chk{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:400;font-size:12px;white-space:nowrap;cursor:pointer;color:var(--text-soft)}
-.btn{border:0;border-radius:8px;padding:9px 15px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;gap:7px;align-items:center;transition:background .15s,border-color .15s}
+.btn{border:0;border-radius:8px;padding:9px 15px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;gap:7px;align-items:center;transition:background .15s,border-color .15s,transform .1s}
+.btn:active{transform:scale(.98)}
 .btn-primary{background:var(--primary);color:#fff}.btn-primary:hover{background:var(--primary-hover);text-decoration:none}
 .btn-success{background:var(--ok);color:#fff}.btn-success:hover{background:#065f46}
 .btn-warn{background:#d97706;color:#fff}.btn-warn:hover{background:#b45309}
@@ -103,8 +133,9 @@ th{background:var(--table-head);font-size:11px;text-transform:uppercase;color:va
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
 .materia{padding:7px 0;border-bottom:1px solid var(--border);font-size:12px;display:flex;gap:8px;justify-content:space-between}
 .materia small{color:var(--muted)}
-.modal{position:fixed;inset:0;background:rgba(2,6,23,.65);display:none;align-items:center;justify-content:center;z-index:50}
-.modal.open{display:flex}.modal .card{width:min(520px,92vw);max-height:86vh;overflow:auto}
+.modal{position:fixed;inset:0;background:rgba(2,6,23,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:55}
+.modal.open{display:flex}.modal .card{width:min(520px,92vw);max-height:86vh;overflow:auto;animation:unesrPopIn .18s cubic-bezier(.22,1,.36,1)}
+.modal .card h2{font-size:15px;margin:0 0 10px}
 footer{color:var(--muted);text-align:center;font-size:12px;padding:18px;border-top:1px solid var(--border)}
 
 /* --- Componentes del frontend --- */
@@ -209,10 +240,9 @@ table.tabla-ambientes{width:100%;table-layout:fixed;min-width:760px;margin:0}
   .grid-materia{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:860px){
-  .sidebar{transform:translateX(-100%);transition:.2s}
-  body.open .sidebar{transform:none}
-  .frame{margin-left:0}.content{padding:16px}.topbar{padding:12px 16px}
+  .content{padding:16px}.topbar{padding:12px 16px}
   .vista-head{flex-direction:column}
+  .topbar-title-sub{display:none}
 }
 @media(max-width:600px){
   .grid-docente,.grid-materia,.grid-detalles{grid-template-columns:1fr}
@@ -222,48 +252,83 @@ table.tabla-ambientes{width:100%;table-layout:fixed;min-width:760px;margin:0}
 </style>
 </head>
 <body>
-<aside class="sidebar" id="sidebar">
-  <a class="brand" href="/"><img src="/logo.png" alt="UNESR"><span><strong>UNESR</strong><small>Núcleo Palo Verde</small></span></a>
+<div class="sidebar-backdrop" id="sidebar-backdrop" onclick="cerrarSidebar()" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="Menú lateral">
+  <div class="sidebar-head">
+    <a class="brand" href="/"><img src="/logo.png" alt="UNESR"><span><strong>UNESR</strong><small>Núcleo Palo Verde</small></span></a>
+    <button type="button" class="sidebar-close" onclick="cerrarSidebar()" aria-label="Cerrar menú lateral" title="Cerrar menú">✕</button>
+  </div>
   <div class="pill">● Oferta académica · 2026-2</div>
-  <div class="caption">Menú principal</div>
-  <nav class="nav">
-    <a href="/" class="{% if request.endpoint=='index' %}active{% endif %}">◈ Dashboard</a>
-    <a href="/nueva-carga" class="{% if request.endpoint=='nueva_carga' %}active{% endif %}">＋ Nueva Carga</a>
-    <a href="/horarios" class="{% if request.endpoint=='horarios' %}active{% endif %}">▦ Horarios</a>
-    <a href="/ambientes" class="{% if request.endpoint=='ambientes' %}active{% endif %}">▣ Ambientes</a>
-    <a href="/docentes" class="{% if request.endpoint in ['docentes','docente_detalle'] %}active{% endif %}">♙ Docentes</a>
-    <a href="/carreras" class="{% if request.endpoint=='carreras' %}active{% endif %}">◆ Carreras</a>
-  </nav>
-  <div class="caption">Herramientas</div>
-  <nav class="nav">
-    <a href="/reporte" target="_blank">⎙ Imprimir horarios</a>
-    <a href="/reporte-ambientes">⎙ Reporte de ambientes</a>
-    <a href="/reporte?descargar=1">⇩ Descargar reporte</a>
-    <a href="#plan" onclick="abrir('plan')">⇧ Cargar plan de estudio</a>
-    <a href="#pnf" onclick="abrir('pnf')">⇧ Cargar PNF (PDF)</a>
-    <a href="#vaciar" onclick="abrir('vaciar')">⌫ Vaciar datos</a>
-  </nav>
-  <div class="caption">Sesión</div>
-  <nav class="nav">
-    <a href="/registro">＋ Registrar usuario</a>
-    <a href="/logout">↪ Cerrar sesión</a>
-  </nav>
-  <div style="margin-top:auto;padding:12px 10px;color:var(--muted);font-size:11px">
+
+  <div class="nav-section" data-nav-section="principal">
+    <button type="button" class="nav-section-btn" aria-expanded="true" onclick="toggleSeccionNav(this)">
+      <span class="nav-sec-title"><svg class="nav-sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Menú principal</span>
+      <span class="nav-section-chev" aria-hidden="true">▾</span>
+    </button>
+    <div class="nav-section-body"><div class="nav-section-inner">
+      <nav class="nav">
+        <a href="/" class="{% if request.endpoint=='index' %}active{% endif %}"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Dashboard</a>
+        <a href="/nueva-carga" class="{% if request.endpoint=='nueva_carga' %}active{% endif %}"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Nueva Carga</a>
+        <a href="/horarios" class="{% if request.endpoint=='horarios' %}active{% endif %}"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Horarios</a>
+        <a href="/ambientes" class="{% if request.endpoint=='ambientes' %}active{% endif %}"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 13v.01"/><path d="M9 17v.01"/></svg>Ambientes</a>
+        <a href="/docentes" class="{% if request.endpoint in ['docentes','docente_detalle'] %}active{% endif %}"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Docentes</a>
+        <a href="/carreras" class="{% if request.endpoint=='carreras' %}active{% endif %}"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>Carreras</a>
+      </nav>
+    </div></div>
+  </div>
+
+  <div class="nav-section" data-nav-section="herramientas">
+    <button type="button" class="nav-section-btn" aria-expanded="true" onclick="toggleSeccionNav(this)">
+      <span class="nav-sec-title"><svg class="nav-sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Herramientas</span>
+      <span class="nav-section-chev" aria-hidden="true">▾</span>
+    </button>
+    <div class="nav-section-body"><div class="nav-section-inner">
+      <nav class="nav">
+        <a href="/reporte" target="_blank"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Imprimir horarios</a>
+        <a href="/reporte-ambientes"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>Reporte de ambientes</a>
+        <a href="/reporte?descargar=1"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Descargar reporte</a>
+        <a href="#plan" onclick="cerrarSidebar();abrir('plan')"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Cargar plan de estudio</a>
+        <a href="#pnf" onclick="cerrarSidebar();abrir('pnf')"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>Cargar PNF (PDF)</a>
+        <a href="#vaciar" onclick="cerrarSidebar();abrir('vaciar')"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Vaciar datos</a>
+      </nav>
+    </div></div>
+  </div>
+
+  <div class="nav-section" data-nav-section="sesion">
+    <button type="button" class="nav-section-btn" aria-expanded="true" onclick="toggleSeccionNav(this)">
+      <span class="nav-sec-title"><svg class="nav-sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Sesión</span>
+      <span class="nav-section-chev" aria-hidden="true">▾</span>
+    </button>
+    <div class="nav-section-body"><div class="nav-section-inner">
+      <nav class="nav">
+        <a href="/registro"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>Registrar usuario</a>
+        <a href="/logout" onclick="cerrarSidebar();abrir('modal-logout');return false;"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Cerrar sesión</a>
+      </nav>
+    </div></div>
+  </div>
+
+  <div style="margin-top:auto;padding:12px 10px;color:var(--muted);font-size:11px;border-top:1px solid var(--border)">
     {% if current_user %}Usuario: <b>{{ current_user.usuario }}</b><br>{% endif %}
     Base: <b>{{ backend }}</b><br>Universidad Simón Rodríguez
   </div>
 </aside>
-<div class="frame">
+<div class="frame" id="main-frame">
   <header class="topbar">
-    <div><h1>Universidad Nacional Experimental Simón Rodríguez</h1><p>Gestión de oferta académica y horarios · Núcleo Palo Verde</p></div>
+    <div class="topbar-left">
+      <button type="button" class="btn-menu" id="btn-sidebar-toggle" onclick="alternarSidebar()" aria-expanded="false" aria-controls="sidebar" title="Abrir menú de navegación">☰ Menú</button>
+      <div><h1>Universidad Nacional Experimental Simón Rodríguez</h1><p class="topbar-title-sub">Gestión de oferta académica y horarios · Núcleo Palo Verde</p></div>
+    </div>
     <div class="topbar-actions">
       {% if current_user %}
       <span class="badge" title="Usuario conectado: {{ current_user.nombre_completo or current_user.usuario }}">👤 {{ current_user.nombre_completo or current_user.usuario }}</span>
       {% endif %}
-      <button type="button" class="btn-tema" id="btn-toggle-tema" onclick="alternarTema()" title="Cambiar entre modo claro y modo oscuro" aria-pressed="false">☾ Modo oscuro</button>
+      <button type="button" class="btn-tema" id="btn-toggle-tema" onclick="alternarTema()" title="Cambiar entre modo claro y modo oscuro" aria-pressed="false">
+        <span class="theme-ico" id="tema-ico" aria-hidden="true">☾</span>
+        <span id="tema-txt">Modo oscuro</span>
+      </button>
       <a class="btn btn-primary" href="/reporte?profesores=1" target="_blank">⎙ Generar reporte</a>
       {% if current_user %}
-      <a class="btn btn-light btn-sm" href="/logout" title="Cerrar sesión actual">Salir</a>
+      <a class="btn btn-light btn-sm" href="/logout" onclick="abrir('modal-logout');return false;" title="Cerrar sesión actual">Salir</a>
       {% endif %}
     </div>
   </header>
@@ -276,15 +341,23 @@ table.tabla-ambientes{width:100%;table-layout:fixed;min-width:760px;margin:0}
   <footer>UNESR · Núcleo Palo Verde · Periodo 2026-2 · Sistema de Oferta Académica y Horarios</footer>
 </div>
 
-<div class="modal" id="plan"><div class="card"><h3>Cargar Plan de Estudio 2024</h3>
+<div class="modal" id="modal-logout" role="dialog" aria-modal="true" aria-labelledby="tit-logout"><div class="card">
+  <h2 id="tit-logout">Cerrar sesión</h2>
+  <p class="sub">¿Está seguro de que desea cerrar la sesión{% if current_user %} de <b>{{ current_user.nombre_completo or current_user.usuario }}</b>{% endif %}?</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="btn btn-danger" href="/logout">Sí, cerrar sesión</a>
+    <button type="button" class="btn btn-light" onclick="cerrar('modal-logout')">Cancelar</button>
+  </div>
+</div></div>
+<div class="modal" id="plan"><div class="card"><h2>Cargar Plan de Estudio 2024</h2>
 <p class="sub">Completa el pensum de las 9 carreras (653 materias) desde el Excel incluido.</p>
 <form method="post" action="/cargar-plan-estudio"><button class="btn btn-success">Cargar pensum completo</button>
 <button type="button" class="btn btn-light" onclick="cerrar('plan')">Cancelar</button></form></div></div>
-<div class="modal" id="pnf"><div class="card"><h3>Cargar pensum de los PNF</h3>
+<div class="modal" id="pnf"><div class="card"><h2>Cargar pensum de los PNF</h2>
 <p class="sub">Importa Fisioterapia, Medicina Veterinaria y Agroecología desde los 3 PDFs oficiales en <code>uploads/</code>.</p>
 <form method="post" action="/cargar-pnfs"><button class="btn btn-success">Cargar 3 PNF</button>
 <button type="button" class="btn btn-light" onclick="cerrar('pnf')">Cancelar</button></form></div></div>
-<div class="modal" id="vaciar"><div class="card"><h3>Vaciar carga académica</h3>
+<div class="modal" id="vaciar"><div class="card"><h2>Vaciar carga académica</h2>
 <p class="sub">Elimina las clases asignadas, la carga académica y las disponibilidades. Se conservan carreras, docentes, materias, pensum, ambientes y usuarios.</p>
 <form method="post" action="/vaciar" id="form-vaciar">
   <div class="campo" style="margin-bottom:14px">
@@ -297,6 +370,53 @@ table.tabla-ambientes{width:100%;table-layout:fixed;min-width:760px;margin:0}
   </div>
 </form></div></div>
 <script>
+function abrirSidebar(){
+  document.body.classList.add('sidebar-open');
+  var btn = document.getElementById('btn-sidebar-toggle');
+  if(btn) btn.setAttribute('aria-expanded', 'true');
+}
+function cerrarSidebar(){
+  document.body.classList.remove('sidebar-open');
+  var btn = document.getElementById('btn-sidebar-toggle');
+  if(btn) btn.setAttribute('aria-expanded', 'false');
+}
+function alternarSidebar(){
+  if(document.body.classList.contains('sidebar-open')) cerrarSidebar();
+  else abrirSidebar();
+}
+function toggleSeccionNav(btn){
+  var sec = btn.closest('.nav-section');
+  if(!sec) return;
+  var collapsed = sec.classList.toggle('collapsed');
+  btn.setAttribute('aria-expanded', String(!collapsed));
+  try{
+    var estado = JSON.parse(localStorage.getItem('unesr_nav_sections_v1') || '{}');
+    estado[sec.dataset.navSection] = !collapsed;
+    localStorage.setItem('unesr_nav_sections_v1', JSON.stringify(estado));
+  }catch(e){}
+}
+(function restaurarSeccionesNav(){
+  try{
+    var estado = JSON.parse(localStorage.getItem('unesr_nav_sections_v1') || '{}');
+    document.querySelectorAll('.nav-section').forEach(function(sec){
+      var key = sec.dataset.navSection;
+      if(key && estado[key] === false){
+        sec.classList.add('collapsed');
+        var btn = sec.querySelector('.nav-section-btn');
+        if(btn) btn.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }catch(e){}
+})();
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape'){
+    cerrarSidebar();
+    cerrar('modal-logout');
+    cerrar('plan');
+    cerrar('pnf');
+    cerrarVaciar();
+  }
+});
 function abrir(id){
   var m = document.getElementById(id);
   if(!m) return;
@@ -319,19 +439,33 @@ function sincronizarBotonTema(){
   var btn = document.getElementById('btn-toggle-tema');
   if(!btn) return;
   var oscuro = document.documentElement.getAttribute('data-theme') === 'dark';
-  btn.textContent = oscuro ? '☀ Modo claro' : '☾ Modo oscuro';
+  var ico = document.getElementById('tema-ico');
+  var txt = document.getElementById('tema-txt');
+  if(ico && txt){
+    ico.innerHTML = oscuro
+      ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>'
+      : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    txt.textContent = oscuro ? 'Modo claro' : 'Modo oscuro';
+  } else {
+    btn.textContent = oscuro ? '☀ Modo claro' : '☾ Modo oscuro';
+  }
   btn.setAttribute('aria-pressed', String(oscuro));
 }
+var _temaTimer = null;
 function alternarTema(){
-  var oscuro = document.documentElement.getAttribute('data-theme') === 'dark';
+  var root = document.documentElement;
+  root.classList.add('theme-anim');
+  clearTimeout(_temaTimer);
+  var oscuro = root.getAttribute('data-theme') === 'dark';
   if(oscuro){
-    document.documentElement.removeAttribute('data-theme');
+    root.removeAttribute('data-theme');
     try{ localStorage.setItem('unesr_tema', 'light'); }catch(e){}
   }else{
-    document.documentElement.setAttribute('data-theme', 'dark');
+    root.setAttribute('data-theme', 'dark');
     try{ localStorage.setItem('unesr_tema', 'dark'); }catch(e){}
   }
   sincronizarBotonTema();
+  _temaTimer = setTimeout(function(){ root.classList.remove('theme-anim'); }, 380);
 }
 sincronizarBotonTema();
 </script>

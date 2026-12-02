@@ -14,11 +14,14 @@
 </script>
 <style>
 :root{
-  --primary:#1d4ed8;--primary-hover:#1e40af;--primary-soft:#dbeafe;--primary-soft-text:#1e3a8a;
-  --dark:#0f172a;--text:#0f172a;--text-soft:#334155;
-  --bg:#f8fafc;--surface:#ffffff;--surface-2:#f1f5f9;
-  --border:#e2e8f0;--border-strong:#cbd5e1;--muted:#64748b;
-  --shadow:0 10px 30px rgba(15,23,42,.08);
+  --primary:#1d4ed8;--primary-hover:#1e40af;--primary-soft:rgba(219,234,254,.8);
+  --dark:#0f172a;--text:#0f172a;--text-soft:#334155;--muted:#475569;
+  --bg:#eef2ff;
+  --glass:rgba(255,255,255,.76);--glass-border:rgba(255,255,255,.72);
+  --input-bg:rgba(255,255,255,.78);--input-border:rgba(148,163,184,.45);
+  --surface-2:rgba(241,245,249,.85);
+  --shadow:0 20px 50px rgba(15,23,42,.12);
+  --orb-1:rgba(59,130,246,.28);--orb-2:rgba(109,40,217,.22);
   --badge-ok-bg:#dcfce7;--badge-ok-text:#166534;
   --badge-bad-bg:#fee2e2;--badge-bad-text:#991b1b;
   --badge-warn-bg:#fef3c7;--badge-warn-text:#92400e;
@@ -26,58 +29,81 @@
 }
 html[data-theme="dark"]{
   color-scheme:dark;
-  --primary:#3b82f6;--primary-hover:#2563eb;--primary-soft:#1e3a5f;--primary-soft-text:#bfdbfe;
-  --dark:#f1f5f9;--text:#e2e8f0;--text-soft:#cbd5e1;
-  --bg:#0b1120;--surface:#111827;--surface-2:#1e293b;
-  --border:#243247;--border-strong:#334155;--muted:#94a3b8;
-  --shadow:0 14px 36px rgba(0,0,0,.45);
+  --primary:#2563eb;--primary-hover:#1d4ed8;--primary-soft:rgba(30,58,95,.7);
+  --dark:#f8fafc;--text:#e2e8f0;--text-soft:#cbd5e1;--muted:#94a3b8;
+  --bg:#070d1a;
+  --glass:rgba(17,24,39,.74);--glass-border:rgba(255,255,255,.12);
+  --input-bg:rgba(15,23,42,.72);--input-border:rgba(148,163,184,.25);
+  --surface-2:rgba(30,41,59,.8);
+  --shadow:0 24px 60px rgba(0,0,0,.55);
+  --orb-1:rgba(37,99,235,.28);--orb-2:rgba(124,58,237,.24);
   --badge-ok-bg:#064e3b;--badge-ok-text:#6ee7b7;
   --badge-bad-bg:#450a0a;--badge-bad-text:#fca5a5;
   --badge-warn-bg:#451a03;--badge-warn-text:#fcd34d;
   --badge-bg:#1e3a5f;--badge-text:#93c5fd;
 }
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;display:flex;align-items:center;justify-content:center;padding:24px}
-.auth-wrap{width:min(430px,100%)}
-.auth-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px 26px;box-shadow:var(--shadow)}
-.auth-brand{display:flex;align-items:center;gap:12px;margin-bottom:18px}
-.auth-brand img{width:52px;height:52px;object-fit:contain;border-radius:10px;background:#fff;padding:3px;border:1px solid var(--border)}
-.auth-brand h1{font-size:17px;margin:0;color:var(--dark)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;display:flex;align-items:center;justify-content:center;padding:24px;position:relative;overflow-x:hidden}
+.bg-orbs{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.bg-orbs span{position:absolute;border-radius:999px;filter:blur(70px)}
+.bg-orbs .orb1{width:380px;height:380px;background:var(--orb-1);top:-90px;left:-80px}
+.bg-orbs .orb2{width:360px;height:360px;background:var(--orb-2);bottom:-90px;right:-70px}
+html.theme-anim body,html.theme-anim .auth-card,html.theme-anim input,html.theme-anim .btn-tema,html.theme-anim .btn-light,html.theme-anim .bg-orbs span{transition:background-color .38s cubic-bezier(.22,1,.36,1),background .38s ease,color .35s ease,border-color .35s ease,box-shadow .35s ease!important}
+.auth-wrap{width:min(410px,100%);position:relative;z-index:1}
+.auth-top{display:flex;justify-content:flex-end;margin-bottom:12px}
+.btn-tema{border:1px solid var(--glass-border);background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--text);border-radius:99px;padding:7px 14px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:7px;box-shadow:0 4px 14px rgba(15,23,42,.08);transition:transform .14s ease,border-color .15s ease}
+.btn-tema:hover{transform:translateY(-1px);border-color:var(--primary)}
+.theme-ico{display:inline-flex;align-items:center;justify-content:center;transition:transform .4s cubic-bezier(.22,1,.36,1)}
+html.theme-anim .theme-ico{transform:rotate(180deg) scale(1.15)}
+.auth-card{background:var(--glass);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);border:1px solid var(--glass-border);border-radius:20px;padding:30px 28px;box-shadow:var(--shadow);animation:glassIn .34s cubic-bezier(.22,1,.36,1)}
+@keyframes glassIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes fieldIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.auth-brand{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.auth-brand img{width:54px;height:54px;object-fit:contain;border-radius:12px;background:#fff;padding:4px;box-shadow:0 4px 12px rgba(15,23,42,.1)}
+.auth-brand h1{font-size:16px;margin:0;color:var(--dark)}
 .auth-brand p{margin:3px 0 0;color:var(--muted);font-size:12px}
-h2{font-size:20px;margin:0 0 4px;color:var(--dark)}
-.sub{color:var(--muted);margin:0 0 18px;font-size:13px;line-height:1.45}
-.campo{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
-label{font-size:12px;font-weight:600;color:var(--text-soft)}
-input{border:1px solid var(--border-strong);border-radius:9px;padding:10px 12px;font:inherit;font-size:14px;background:var(--surface);color:var(--dark);width:100%}
-input:focus{outline:2px solid #93c5fd;border-color:var(--primary)}
-.btn{border:0;border-radius:9px;padding:11px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;justify-content:center;align-items:center;gap:8px;width:100%;text-decoration:none}
-.btn-primary{background:var(--primary);color:#fff}.btn-primary:hover{background:var(--primary-hover)}
-.btn-light{background:var(--surface-2);color:var(--text);border:1px solid var(--border)}.btn-light:hover{filter:brightness(.96);text-decoration:none}
-.alert{border-radius:9px;padding:10px 12px;margin-bottom:14px;font-size:13px;line-height:1.4}
+h2{font-size:21px;margin:0 0 4px;color:var(--dark)}
+.sub{color:var(--muted);margin:0 0 20px;font-size:13px;line-height:1.45}
+.campo{display:flex;flex-direction:column;gap:6px;margin-bottom:15px;animation:fieldIn .34s cubic-bezier(.22,1,.36,1) backwards}
+.campo:nth-of-type(2){animation-delay:.06s}
+label{font-size:12px;font-weight:600;color:var(--text-soft);transition:color .18s}
+.campo:focus-within label{color:var(--primary)}
+input{border:1px solid var(--input-border);border-radius:11px;padding:11px 13px;font:inherit;font-size:14px;background:var(--input-bg);color:var(--dark);width:100%;transition:border-color .2s ease,box-shadow .2s ease,transform .18s ease,background-color .2s ease}
+input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 4px var(--primary-soft);transform:translateY(-1px)}
+.btn{border:0;border-radius:11px;padding:12px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;justify-content:center;align-items:center;gap:8px;width:100%;text-decoration:none;transition:background .16s ease,transform .12s ease,box-shadow .16s ease}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--primary);color:#fff;box-shadow:0 8px 18px rgba(29,78,216,.24)}
+.btn-primary:hover{background:var(--primary-hover);transform:translateY(-1px)}
+.btn-light{background:var(--surface-2);color:var(--text);border:1px solid var(--glass-border)}
+.btn-light:hover{filter:brightness(.97);text-decoration:none}
+.alert{border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:13px;line-height:1.4}
 .alert-success{background:var(--badge-ok-bg);color:var(--badge-ok-text)}
 .alert-danger{background:var(--badge-bad-bg);color:var(--badge-bad-text)}
 .alert-warning{background:var(--badge-warn-bg);color:var(--badge-warn-text)}
 .alert-info{background:var(--badge-bg);color:var(--badge-text)}
-.auth-footer{margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px;text-align:center;font-size:13px;color:var(--muted)}
-.auth-top{display:flex;justify-content:flex-end;margin-bottom:10px}
-.btn-tema{border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:99px;padding:6px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.auth-footer{margin-top:18px;padding-top:14px;border-top:1px solid var(--glass-border);display:flex;flex-direction:column;gap:9px;text-align:center;font-size:13px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div class="bg-orbs" aria-hidden="true"><span class="orb1"></span><span class="orb2"></span></div>
 <div class="auth-wrap">
   <div class="auth-top">
-    <button type="button" class="btn-tema" id="btn-toggle-tema" onclick="alternarTema()">☾ Modo oscuro</button>
+    <button type="button" class="btn-tema" id="btn-toggle-tema" onclick="alternarTema()" aria-pressed="false">
+      <span class="theme-ico" id="tema-ico" aria-hidden="true">☾</span>
+      <span id="tema-txt">Modo oscuro</span>
+    </button>
   </div>
   <div class="auth-card">
     <div class="auth-brand">
       <img src="/logo.png" alt="UNESR">
       <div>
         <h1>UNESR · Núcleo Palo Verde</h1>
-        <p>Sistema de Oferta Académica y Horarios</p>
+        <p>Oferta Académica y Horarios</p>
       </div>
     </div>
     <h2>Iniciar sesión</h2>
-    <p class="sub">Ingrese sus credenciales para acceder al sistema.</p>
+    <p class="sub">Ingrese sus credenciales para continuar.</p>
 
     {% with msgs = get_flashed_messages(with_categories=true) %}
       {% for cat,msg in msgs %}
@@ -86,7 +112,7 @@ input:focus{outline:2px solid #93c5fd;border-color:var(--primary)}
     {% endwith %}
 
     {% if not hay_usuarios %}
-    <div class="alert alert-info">Aún no hay usuarios registrados. Cree su primera cuenta en el apartado de registro.</div>
+    <div class="alert alert-info">Aún no hay usuarios registrados. Cree su primera cuenta abajo.</div>
     {% endif %}
 
     <form method="post" action="/login">
@@ -99,12 +125,12 @@ input:focus{outline:2px solid #93c5fd;border-color:var(--primary)}
         <label for="login-password">Contraseña *</label>
         <input id="login-password" name="password" type="password" required autocomplete="current-password" placeholder="Ingrese su contraseña">
       </div>
-      <button type="submit" class="btn btn-primary">Ingresar al sistema</button>
+      <button type="submit" class="btn btn-primary">Ingresar</button>
     </form>
 
     <div class="auth-footer">
-      <span>¿No tiene cuenta registrada?</span>
-      <a class="btn btn-light" href="/registro">＋ Registrar nuevo usuario</a>
+      <span>¿No tiene cuenta?</span>
+      <a class="btn btn-light" href="/registro">＋ Registrar usuario</a>
     </div>
   </div>
 </div>
@@ -113,18 +139,31 @@ function sincronizarBotonTema(){
   var btn = document.getElementById('btn-toggle-tema');
   if(!btn) return;
   var oscuro = document.documentElement.getAttribute('data-theme') === 'dark';
-  btn.textContent = oscuro ? '☀ Modo claro' : '☾ Modo oscuro';
+  var ico = document.getElementById('tema-ico');
+  var txt = document.getElementById('tema-txt');
+  if(ico && txt){
+    ico.innerHTML = oscuro
+      ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>'
+      : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    txt.textContent = oscuro ? 'Modo claro' : 'Modo oscuro';
+  }
+  btn.setAttribute('aria-pressed', String(oscuro));
 }
+var _temaTimer = null;
 function alternarTema(){
-  var oscuro = document.documentElement.getAttribute('data-theme') === 'dark';
+  var root = document.documentElement;
+  root.classList.add('theme-anim');
+  clearTimeout(_temaTimer);
+  var oscuro = root.getAttribute('data-theme') === 'dark';
   if(oscuro){
-    document.documentElement.removeAttribute('data-theme');
+    root.removeAttribute('data-theme');
     try{ localStorage.setItem('unesr_tema', 'light'); }catch(e){}
   }else{
-    document.documentElement.setAttribute('data-theme', 'dark');
+    root.setAttribute('data-theme', 'dark');
     try{ localStorage.setItem('unesr_tema', 'dark'); }catch(e){}
   }
   sincronizarBotonTema();
+  _temaTimer = setTimeout(function(){ root.classList.remove('theme-anim'); }, 400);
 }
 sincronizarBotonTema();
 </script>
