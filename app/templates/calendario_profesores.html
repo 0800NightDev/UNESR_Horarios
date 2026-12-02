@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block content %}
 <h2>{{ profesor.nombre }}</h2>
-<p class="sub">Cédula: {{ profesor.cedula or '—' }} · Correo: {{ profesor.email or '—' }} · Condición: {{ profesor.condicion }}</p>
+<p class="sub">Título: {{ profesor.titulo or '—' }} · Cédula: {{ profesor.cedula or '—' }} · Teléfono: {{ profesor.telefono or '—' }} · Correo: {{ profesor.email or '—' }} · Condición: {{ profesor.condicion }}</p>
 <p><a class="btn btn-light" href="/docentes">← Volver a docentes</a>
 <a class="btn btn-primary" href="/reporte?profesores=1" target="_blank">Imprimir todos los docentes</a></p>
 {% for dia in dias %}

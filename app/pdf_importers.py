@@ -1,13 +1,4 @@
-"""Importadores del pensum de los 3 PNF a partir de sus PDFs oficiales.
-
-Fuentes (en ``uploads/``):
-  * ``DOCUMENTO_RECTOR_FISIOTERAPIA_(1).pdf``  -> PNF Fisioterapia
-  * ``Malla_Curricular_-_PNF_en_Medicina_Veterinaria.pdf`` -> PNF Veterinaria
-  * ``Récord_Académico_-_Mercedes_Mireya_Rodríguez_Muñoz.pdf`` -> PNF Agroecología
-
-El texto se extrae con ``pdftotext -layout`` (poppler). Si no está instalado,
-se usa una heurística sobre el nombre del archivo para no romper el arranque.
-"""
+"""Importadores del pensum de los 3 PNF a partir de sus PDFs oficiales."""
 from __future__ import annotations
 
 import re
@@ -26,14 +17,13 @@ UPLOADS = ROOT / "uploads"
 
 FACULTAD_PNF = "Programas Nacionales de Formación (PNF)"
 
-# ( patrón de nombre de archivo, nombre canónico de la carrera )
 PNFS = (
     ("DOCUMENTO_RECTOR_FISIOTERAPIA", "PNF Fisioterapia", "fisioterapia"),
     ("Malla_Curricular_-_PNF_en_Medicina_Veterinaria", "PNF Veterinaria", "veterinaria"),
     ("Récord_Académico", "PNF Agroecología", "agroecologia"),
 )
 
-Unidad = Tuple[str, int, str, int, int]  # codigo, uc, ciclo, horas_teoria, horas_practica
+Unidad = Tuple[str, int, str, int, int]
 
 
 def _limpiar(texto: str) -> str:
@@ -41,13 +31,11 @@ def _limpiar(texto: str) -> str:
 
 
 def _sin_acentos(texto: str) -> str:
-    """Comparación tolerante: los PDFs tienen acentos en NFC y en NFD."""
     return "".join(c for c in unicodedata.normalize("NFKD", texto or "")
                    if not unicodedata.combining(c))
 
 
 def _binario_pdftotext() -> Optional[str]:
-    """Usa el pdftotext incluido en el bundle, o el del PATH del sistema."""
     incluido = db.RECURSOS / "bin" / ("pdftotext.exe" if sys.platform == "win32" else "pdftotext")
     if incluido.exists():
         return str(incluido)
@@ -55,29 +43,30 @@ def _binario_pdftotext() -> Optional[str]:
 
 
 def _extraer_texto(pdf: Path) -> str:
-    """Extrae el texto con pdftotext -layout (conserva el diseño de tablas)."""
     binario = _binario_pdftotext()
-    if not binario:
-        raise RuntimeError(
-            "Se necesita poppler-utils (pdftotext) para importar los PNF. "
-            "Instala con: sudo apt-get install poppler-utils  (Linux) o "
-            "poppler-for-windows y agrega bin/ al PATH  (Windows)."
-        )
-    with tempfile.TemporaryDirectory(prefix="unesr_pdf_") as tmp:
-        salida = Path(tmp) / "plan.txt"
-        subprocess.run([binario, "-layout", str(pdf), str(salida)],
-                       check=True, capture_output=True)
-        return salida.read_text(encoding="utf-8", errors="replace")
+    if binario:
+        with tempfile.TemporaryDirectory(prefix="unesr_pdf_") as tmp:
+            salida = Path(tmp) / "plan.txt"
+            subprocess.run([binario, "-layout", str(pdf), str(salida)],
+                           check=True, capture_output=True)
+            return salida.read_text(encoding="utf-8", errors="replace")
+    # Respaldo con pypdf / PyMuPDF si pdftotext no está instalado en Windows
+    try:
+        import pypdf
+        reader = pypdf.PdfReader(str(pdf))
+        return "\n".join((p.extract_text() or "") for p in reader.pages)
+    except Exception:
+        pass
+    raise RuntimeError(
+        "Se necesita pdftotext (poppler) o pypdf para leer los PDF de los PNF. "
+        "Si ya existían en un respaldo local, use «Reparar BD y restaurar pensum» en Carreras."
+    )
 
-
-# ─────────────────────────── Parseo específico por PNF ───────────────────────────
 
 def _parsear_fisioterapia(texto: str) -> Dict[str, Unidad]:
-    """Documento rector: 'Unidad Curricular' + fila HTE/HTA/HTI/UC/COD."""
     lineas = texto.splitlines()
     encontradas: Dict[str, Unidad] = {}
 
-    # Trayecto inicial: 'UNIDAD DE EXPLORACIÓN: X' + 'Trayecto/UC/Código:'
     for i, linea in enumerate(lineas):
         m_nombre = re.search(r"UNIDAD\s+DE\s+EXPLORACI[OÓ]N\s*:\s*(.+)", linea, re.I)
         if not m_nombre:
@@ -96,7 +85,6 @@ def _parsear_fisioterapia(texto: str) -> Dict[str, Unidad]:
             int(hte.group(1)) if hte else 0, int(hta.group(1)) if hta else 0,
         )
 
-    # Trayectos I-IV: 'Unidad Curricular: X' + 4 números + código (COD:)
     patron_valores = re.compile(
         r"\b(\d{1,4})\s+(\d{1,4})\s+(\d{1,4})\s+(\d{1,2})\s+([A-Z]{2,8}\d{2,6})\b")
     for i, linea in enumerate(lineas):
@@ -110,7 +98,6 @@ def _parsear_fisioterapia(texto: str) -> Dict[str, Unidad]:
             continue
         hte, hta, _hti, uc, cod = valores.groups()
         nombre = _limpiar(m_nombre.group(1))
-        # El área/tramo distingue unidades con el mismo nombre genérico.
         m_area = re.search(r"[ÁA]rea:\s*(.+?)(?=\s+H(?:TE|TA|TI):|\s+UC:|$)", bloque, re.I)
         if m_area:
             area = _limpiar(re.sub(r"\b(Tramo:?\s*[IVX0-9]+|Área:)\b", "", m_area.group(1), flags=re.I))
@@ -123,8 +110,6 @@ def _parsear_fisioterapia(texto: str) -> Dict[str, Unidad]:
     return encontradas
 
 
-# El layout de la malla mezcla columnas en algunas filas; estos nombres se
-# toman literalmente del PDF y corrigen el texto resultante del parseo.
 CORRECCIONES_VETERINARIA = {
     "MVCBT001": ("Ciencias Básicas y Tecnología: Matemática, Química, Biología y TIC", 0),
     "MVMV410": ("Microbiología Veterinaria", 3),
@@ -140,7 +125,6 @@ CORRECCIONES_VETERINARIA = {
 
 
 def _parsear_veterinaria(texto: str) -> Dict[str, Unidad]:
-    """Malla tabular: códigos MV..., créditos y horas por tramo/trayecto."""
     lineas = texto.splitlines()
     trayecto = "Inicial"
     encontradas: Dict[str, Unidad] = {}
@@ -168,8 +152,6 @@ def _parsear_veterinaria(texto: str) -> Dict[str, Unidad]:
             continue
 
         codigo, resto = m_cod.group(1), m_cod.group(2)
-        # El nombre a veces empieza en la línea anterior (layout de dos columnas).
-        # Solo se acepta si tiene una palabra larga y no es encabezado de tabla.
         if i > 0:
             anterior = lineas[i - 1].strip()
             encabezado = any(k in anterior.upper() for k in (
@@ -182,7 +164,6 @@ def _parsear_veterinaria(texto: str) -> Dict[str, Unidad]:
         j = i + 1
         while j < len(lineas) and not es_fin(j):
             sig = lineas[j].strip()
-            # Código partido por el layout (p. ej. MVANAM70 + 5, MVMCA + 390).
             if re.match(r"^\d{1,3}$", sig):
                 termina_en_digitos = bool(re.search(r"\d$", codigo))
                 un_digito = len(sig) == 1
@@ -191,26 +172,21 @@ def _parsear_veterinaria(texto: str) -> Dict[str, Unidad]:
                     codigo += sig
                     j += 1
                     continue
-            # Una línea sin números seguida de código MV es la continuación del
-            # NOMBRE de la fila siguiente, no de esta.
             siguiente_es_codigo = (j + 1 < len(lineas)
                                    and cod_en_linea.search(lineas[j + 1]))
             if not siguiente_es_codigo or re.search(r"\d", sig):
                 resto += " " + sig
             j += 1
 
-        # Los tokens numéricos son créditos/horas; el resto forma el nombre.
         nums = re.findall(r"\b\d+\b", resto)
         nombre = _limpiar(" ".join(p for p in resto.split() if not p.isdigit()))
         uc = int(nums[0]) if nums else 0
-        # Las horasDoc = columna HAS/HAP si están presentes.
         hte = int(nums[2]) if len(nums) > 2 and int(nums[2]) < 500 else 0
         hta = int(nums[3]) if len(nums) > 3 and int(nums[3]) < 500 else 0
         if nombre and len(nombre) > 3 and codigo not in encontradas:
             encontradas[codigo] = (nombre, uc, f"Trayecto {trayecto}", hte, hta)
         i = j
 
-    # Renombra el código partido 'MVMCA' + '390' y aplica correcciones.
     if "MVMCA" in encontradas:
         nombre, uc, ciclo, hte, hta = encontradas.pop("MVMCA")
         encontradas["MVMCA390"] = ("Medicina de Cerdos y Aves", uc, ciclo, hte, hta)
@@ -221,7 +197,6 @@ def _parsear_veterinaria(texto: str) -> Dict[str, Unidad]:
 
 
 def _parsear_agroecologia(texto: str) -> Dict[str, Unidad]:
-    """Récord académico: PNFAGT..., nombre y U.C. (deduplicaSecundaria)."""
     encontradas: Dict[str, Unidad] = {}
     lineas = texto.splitlines()
     for idx, linea in enumerate(lineas):
@@ -239,10 +214,9 @@ def _parsear_agroecologia(texto: str) -> Dict[str, Unidad]:
         nums = re.findall(r"\b(\d+)\b", resto)
         if not nums:
             continue
-        uc = int(nums[0])  # columna U.C. (los siguientes son calificación y puntos)
+        uc = int(nums[0])
         nombre = re.split(r"\s+\d+\s", resto + " ")[0]
         nombre = _limpiar(nombre)
-        # El sufijo romano del proyecto a veces queda en la línea siguiente.
         if "PROYECTO SOCIOPRODUCTIVO INTEGRADOR" in nombre.upper() and " I" not in nombre.upper():
             sig = _limpiar(lineas[idx + 1]) if idx + 1 < len(lineas) else ""
             if re.fullmatch(r"[IVX]{1,3}", sig):
@@ -252,12 +226,9 @@ def _parsear_agroecologia(texto: str) -> Dict[str, Unidad]:
     return encontradas
 
 
-# ─────────────────────────── Carga en base de datos ───────────────────────────
-
 def _encontrar_pdf(patron: str) -> Optional[Path]:
     buscado = _sin_acentos(patron).lower()
-    # Se busca en el proyecto/bundle y en la carpeta escribible del ejecutable.
-    carpetas = (UPLOADS, db.DATA_DIR.parent / "uploads")
+    carpetas = (UPLOADS, db.DATA_DIR.parent / "uploads", db.RECURSOS / "uploads")
     for carpeta in carpetas:
         if not carpeta.exists():
             continue
@@ -268,43 +239,44 @@ def _encontrar_pdf(patron: str) -> Optional[Path]:
 
 
 def importar_pnfs(ruta_uploads: Optional[Path] = None) -> Dict[str, int]:
-    """Importa los 3 pensum PNF y devuelve conteos por carrera.
-
-    Idempotente: actualiza las filas existentes por (carrera, código, nombre).
-    """
     global UPLOADS
     if ruta_uploads is not None:
         UPLOADS = Path(ruta_uploads)
 
-    facultad_id = db.get_or_create("facultades", "nombre", FACULTAD_PNF)
+    respaldo = db.respaldar_bd("antes_pnfs")
     conteos: Dict[str, int] = {}
-
-    for patron, nombre_carrera, clave in PNFS:
-        pdf = _encontrar_pdf(patron)
-        if not pdf:
-            conteos[clave] = 0
-            continue
-        texto = _extraer_texto(pdf)
-        parser = {"fisioterapia": _parsear_fisioterapia,
-                  "veterinaria": _parsear_veterinaria,
-                  "agroecologia": _parsear_agroecologia}[clave]
-        unidades = parser(texto)
-        car_id = db.get_or_create("carreras", "nombre", nombre_carrera,
-                                  {"facultad_id": facultad_id})
-        n = 0
-        for codigo, (nombre, uc, ciclo, hte, hta) in unidades.items():
-            existe = db.query(
-                "SELECT id FROM planes_estudio WHERE carrera_id=? AND codigo=? AND nombre=? LIMIT 1",
-                (car_id, codigo, nombre))
-            if existe:
-                db.execute("""UPDATE planes_estudio SET unidad_credito=?, horas_teoria=?,
-                              horas_practica=?, ciclo=? WHERE id=?""",
-                           (uc, hte, hta, ciclo, existe[0]["id"]))
-            else:
-                db.execute("""INSERT INTO planes_estudio
-                    (carrera_id,codigo,nombre,unidad_credito,horas_teoria,horas_practica,ciclo)
-                    VALUES (?,?,?,?,?,?,?)""", (car_id, codigo, nombre, uc, hte, hta, ciclo))
-            db.get_or_create_materia(nombre, car_id, codigo, ciclo, uc)
-            n += 1
-        conteos[clave] = n
+    try:
+        for patron, nombre_carrera, clave in PNFS:
+            pdf = _encontrar_pdf(patron)
+            if not pdf:
+                conteos[clave] = 0
+                continue
+            texto = _extraer_texto(pdf)
+            parser = {"fisioterapia": _parsear_fisioterapia,
+                      "veterinaria": _parsear_veterinaria,
+                      "agroecologia": _parsear_agroecologia}[clave]
+            unidades = parser(texto)
+            car_id = db.get_or_create_carrera_segura(nombre_carrera, permitir_crear=True)
+            if car_id is None:
+                conteos[clave] = 0
+                continue
+            n = 0
+            for codigo, (nombre, uc, ciclo, hte, hta) in unidades.items():
+                existe = db.query(
+                    "SELECT id FROM planes_estudio WHERE carrera_id=? AND codigo=? AND nombre=? LIMIT 1",
+                    (car_id, codigo, nombre))
+                if existe:
+                    db.execute("""UPDATE planes_estudio SET unidad_credito=?, horas_teoria=?,
+                                  horas_practica=?, ciclo=? WHERE id=?""",
+                               (uc, hte, hta, ciclo, existe[0]["id"]))
+                else:
+                    db.execute("""INSERT INTO planes_estudio
+                        (carrera_id,codigo,nombre,unidad_credito,horas_teoria,horas_practica,ciclo)
+                        VALUES (?,?,?,?,?,?,?)""", (car_id, codigo, nombre, uc, hte, hta, ciclo))
+                db.get_or_create_materia(nombre, car_id, codigo, ciclo, uc)
+                n += 1
+            conteos[clave] = n
+    except Exception:
+        db.restaurar_bd(respaldo)
+        raise
     return conteos

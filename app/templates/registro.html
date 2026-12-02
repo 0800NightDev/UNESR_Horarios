@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UNESR · Registro de usuario</title>
+<script>
+(function(){
+  try{
+    var t = localStorage.getItem('unesr_tema');
+    if(t === 'dark'){ document.documentElement.setAttribute('data-theme', 'dark'); }
+  }catch(e){}
+})();
+</script>
+<style>
+:root{
+  --primary:#1d4ed8;--primary-hover:#1e40af;--primary-soft:#dbeafe;--primary-soft-text:#1e3a8a;
+  --dark:#0f172a;--text:#0f172a;--text-soft:#334155;
+  --bg:#f8fafc;--surface:#ffffff;--surface-2:#f1f5f9;
+  --border:#e2e8f0;--border-strong:#cbd5e1;--muted:#64748b;
+  --shadow:0 10px 30px rgba(15,23,42,.08);
+  --badge-ok-bg:#dcfce7;--badge-ok-text:#166534;
+  --badge-bad-bg:#fee2e2;--badge-bad-text:#991b1b;
+  --badge-warn-bg:#fef3c7;--badge-warn-text:#92400e;
+  --badge-bg:#dbeafe;--badge-text:#1e40af;
+}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --primary:#3b82f6;--primary-hover:#2563eb;--primary-soft:#1e3a5f;--primary-soft-text:#bfdbfe;
+  --dark:#f1f5f9;--text:#e2e8f0;--text-soft:#cbd5e1;
+  --bg:#0b1120;--surface:#111827;--surface-2:#1e293b;
+  --border:#243247;--border-strong:#334155;--muted:#94a3b8;
+  --shadow:0 14px 36px rgba(0,0,0,.45);
+  --badge-ok-bg:#064e3b;--badge-ok-text:#6ee7b7;
+  --badge-bad-bg:#450a0a;--badge-bad-text:#fca5a5;
+  --badge-warn-bg:#451a03;--badge-warn-text:#fcd34d;
+  --badge-bg:#1e3a5f;--badge-text:#93c5fd;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;display:flex;align-items:center;justify-content:center;padding:24px}
+.auth-wrap{width:min(460px,100%)}
+.auth-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px 26px;box-shadow:var(--shadow)}
+.auth-brand{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.auth-brand img{width:52px;height:52px;object-fit:contain;border-radius:10px;background:#fff;padding:3px;border:1px solid var(--border)}
+.auth-brand h1{font-size:17px;margin:0;color:var(--dark)}
+.auth-brand p{margin:3px 0 0;color:var(--muted);font-size:12px}
+h2{font-size:20px;margin:0 0 4px;color:var(--dark)}
+.sub{color:var(--muted);margin:0 0 18px;font-size:13px;line-height:1.45}
+.campo{display:flex;flex-direction:column;gap:5px;margin-bottom:13px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.grid2{grid-template-columns:1fr}}
+label{font-size:12px;font-weight:600;color:var(--text-soft)}
+input{border:1px solid var(--border-strong);border-radius:9px;padding:10px 12px;font:inherit;font-size:14px;background:var(--surface);color:var(--dark);width:100%}
+input:focus{outline:2px solid #93c5fd;border-color:var(--primary)}
+.btn{border:0;border-radius:9px;padding:11px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;justify-content:center;align-items:center;gap:8px;width:100%;text-decoration:none}
+.btn-success{background:#047857;color:#fff}.btn-success:hover{background:#065f46}
+.btn-light{background:var(--surface-2);color:var(--text);border:1px solid var(--border)}.btn-light:hover{filter:brightness(.96);text-decoration:none}
+.alert{border-radius:9px;padding:10px 12px;margin-bottom:14px;font-size:13px;line-height:1.4}
+.alert-success{background:var(--badge-ok-bg);color:var(--badge-ok-text)}
+.alert-danger{background:var(--badge-bad-bg);color:var(--badge-bad-text)}
+.alert-warning{background:var(--badge-warn-bg);color:var(--badge-warn-text)}
+.alert-info{background:var(--badge-bg);color:var(--badge-text)}
+.auth-footer{margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px;text-align:center;font-size:13px;color:var(--muted)}
+.auth-top{display:flex;justify-content:flex-end;margin-bottom:10px}
+.btn-tema{border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:99px;padding:6px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-top">
+    <button type="button" class="btn-tema" id="btn-toggle-tema" onclick="alternarTema()">☾ Modo oscuro</button>
+  </div>
+  <div class="auth-card">
+    <div class="auth-brand">
+      <img src="/logo.png" alt="UNESR">
+      <div>
+        <h1>UNESR · Núcleo Palo Verde</h1>
+        <p>Registro de cuentas de acceso</p>
+      </div>
+    </div>
+    <h2>Registrar usuario</h2>
+    <p class="sub">Cree una cuenta personal para gestionar horarios, docentes y ambientes.</p>
+
+    {% with msgs = get_flashed_messages(with_categories=true) %}
+      {% for cat,msg in msgs %}
+        <div class="alert alert-{{ 'success' if cat=='success' else 'danger' if cat=='danger' else 'warning' if cat=='warning' else 'info' }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="post" action="/registro">
+      <div class="campo">
+        <label for="reg-nombre">Nombre completo *</label>
+        <input id="reg-nombre" name="nombre_completo" required autofocus value="{{ form.get('nombre_completo','') }}" placeholder="Ej. María González">
+      </div>
+      <div class="grid2">
+        <div class="campo">
+          <label for="reg-usuario">Usuario *</label>
+          <input id="reg-usuario" name="usuario" required pattern="[a-zA-Z0-9._-]{3,40}" title="Entre 3 y 40 caracteres (letras, números, '.', '_' o '-')" value="{{ form.get('usuario','') }}" autocomplete="username" placeholder="Ej. mgonzalez">
+        </div>
+        <div class="campo">
+          <label for="reg-email">Correo (opcional)</label>
+          <input id="reg-email" name="email" type="email" value="{{ form.get('email','') }}" placeholder="correo@unesr.edu.ve">
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="campo">
+          <label for="reg-password">Contraseña *</label>
+          <input id="reg-password" name="password" type="password" required minlength="4" autocomplete="new-password" placeholder="Mínimo 4 caracteres">
+        </div>
+        <div class="campo">
+          <label for="reg-confirm">Confirmar contraseña *</label>
+          <input id="reg-confirm" name="confirm_password" type="password" required minlength="4" autocomplete="new-password" placeholder="Repita la contraseña">
+        </div>
+      </div>
+      <button type="submit" class="btn btn-success">Crear cuenta</button>
+    </form>
+
+    <div class="auth-footer">
+      {% if current_user %}
+        <a class="btn btn-light" href="/">← Volver al sistema ({{ current_user.usuario }})</a>
+      {% else %}
+        <span>¿Ya tiene una cuenta?</span>
+        <a class="btn btn-light" href="/login">← Volver a iniciar sesión</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+<script>
+function sincronizarBotonTema(){
+  var btn = document.getElementById('btn-toggle-tema');
+  if(!btn) return;
+  var oscuro = document.documentElement.getAttribute('data-theme') === 'dark';
+  btn.textContent = oscuro ? '☀ Modo claro' : '☾ Modo oscuro';
+}
+function alternarTema(){
+  var oscuro = document.documentElement.getAttribute('data-theme') === 'dark';
+  if(oscuro){
+    document.documentElement.removeAttribute('data-theme');
+    try{ localStorage.setItem('unesr_tema', 'light'); }catch(e){}
+  }else{
+    document.documentElement.setAttribute('data-theme', 'dark');
+    try{ localStorage.setItem('unesr_tema', 'dark'); }catch(e){}
+  }
+  sincronizarBotonTema();
+}
+sincronizarBotonTema();
+</script>
+</body>
+</html>

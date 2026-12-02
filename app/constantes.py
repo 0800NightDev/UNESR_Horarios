@@ -66,3 +66,16 @@ CONDICIONES_DOCENTE = _unicos(
     CATEGORIA_DOCENTE,
     DEDICACION,
 )
+
+#: Opciones sugeridas para el campo opcional ``titulo`` de ``profesores``.
+TITULOS_DOCENTE = (
+    "Licdo. / Licda.",
+    "Prof. / Profa.",
+    "Ing.",
+    "TSU",
+    "Esp.",
+    "MSc.",
+    "Mgtr.",
+    "Dr. / Dra.",
+    "PhD.",
+)

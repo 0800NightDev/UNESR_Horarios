@@ -42,6 +42,9 @@ class BaseTest(unittest.TestCase):
         cls._pnf = pdf_importers.importar_pnfs()
         cls._carreras = queries.carreras_con_pensum()
         cls._cliente = app.test_client()
+        if not db.buscar_usuario("testadmin"):
+            db.crear_usuario("testadmin", "test1234", "Administrador Prueba")
+        cls._cliente.post("/login", data={"usuario": "testadmin", "password": "test1234"})
 
 
 class TestCargaMultipleYCuadro(BaseTest):

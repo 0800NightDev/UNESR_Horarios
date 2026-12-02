@@ -72,13 +72,101 @@ def reporte_por_carrera(carrera_id: Optional[int] = None,
             filas = queries.asignaciones_profesor(p["id"])
             if not filas:
                 continue
-            html.append(f'<div class="sec-title">Docente: {_esc(p["nombre"])}</div>')
+            detalles_p = []
+            if p.get("titulo"):
+                detalles_p.append(_esc(p["titulo"]))
+            if p.get("telefono"):
+                detalles_p.append(f"Tel: {_esc(p['telefono'])}")
+            extra_p = f" ({' · '.join(detalles_p)})" if detalles_p else ""
+            html.append(f'<div class="sec-title">Docente: {_esc(p["nombre"])}{extra_p}</div>')
             html.append("<table><thead><tr><th>Día</th><th>Materia</th><th>Carrera</th>"
                         "<th>Horario</th><th>Ambiente</th></tr></thead><tbody>")
             for f in sorted(filas, key=lambda x: (db.normalizar(x["dia"]), x["hora_inicio"])):
                 html.append(f"<tr><td>{_esc(f['dia'])}</td><td>{_esc(f['materia'])}</td>"
                             f"<td>{_esc(f['carrera'])}</td><td>{f['hora_inicio']}–{f['hora_fin']}</td>"
                             f"<td>{_esc(f['ambiente'])}</td></tr>")
+            html.append("</tbody></table>")
+
+    html.append("</body></html>")
+    return "".join(html)
+
+
+def reporte_ambientes() -> str:
+    """Genera un reporte HTML imprimible con los ambientes y su capacidad por sector."""
+    salones = queries.salones_con_usos()
+    grupos = db.agrupar_ambientes(salones)
+    fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
+    total_amb = len(salones)
+    cap_total = sum(int(s.get("capacidad") or 0) for s in salones)
+    promedio = round(cap_total / total_amb, 1) if total_amb else 0
+    camillas = sum(1 for s in salones if s.get("es_camillas"))
+    total_usos = sum(int(s.get("usos") or 0) for s in salones)
+
+    html = [f"<!DOCTYPE html><html lang='es'><head><meta charset='UTF-8'>"]
+    html.append(f"<title>UNESR — Reporte de Ambientes y Capacidad — {fecha}</title>{ESTILO}")
+    html.append(
+        "<style>"
+        ".resumen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:18px}"
+        ".resumen-box{border:1px solid #cfd8dc;border-radius:6px;padding:10px 12px;background:#f8fafc}"
+        ".resumen-box b{display:block;font-size:18px;color:#0d47a1}"
+        ".resumen-box span{font-size:11px;color:#455a64}"
+        ".num{text-align:right;font-variant-numeric:tabular-nums}"
+        ".subtotal-row td{background:#f1f5f9;font-weight:700}"
+        "</style></head><body>"
+    )
+    html.append(
+        """<div class="no-print"><div><strong>UNESR · Núcleo Palo Verde</strong><br>
+        <span style="font-size:11px;color:#b0bec5">Inventario de ambientes y capacidad — usar "Guardar como PDF"</span></div>
+        <div style="display:flex;gap:8px;align-items:center">
+        <a class="btn-print" style="background:#cbd5e1;color:#0d1b2a;text-decoration:none" href="/ambientes">← Volver</a>
+        <a class="btn-print" style="background:#e2e8f0;color:#0d1b2a;text-decoration:none" href="/reporte-ambientes?descargar=1">Descargar HTML</a>
+        <button class="btn-print" onclick="window.print()">Imprimir / Guardar PDF</button></div></div>"""
+    )
+    html.append(
+        f"""<div class="header"><h1>Universidad Nacional Experimental Simón Rodríguez</h1>
+        <p><strong>Reporte de Ambientes y Capacidad — Núcleo Palo Verde</strong></p>
+        <p>Generado el {fecha} &bull; Ambientes: {total_amb} &bull; Capacidad total: {cap_total} puestos</p></div>"""
+    )
+    html.append(
+        f"""<div class="resumen-grid">
+        <div class="resumen-box"><b>{total_amb}</b><span>Ambientes registrados</span></div>
+        <div class="resumen-box"><b>{cap_total}</b><span>Capacidad total (puestos)</span></div>
+        <div class="resumen-box"><b>{promedio}</b><span>Capacidad promedio</span></div>
+        <div class="resumen-box"><b>{camillas}</b><span>Ambientes con camillas</span></div>
+        <div class="resumen-box"><b>{total_usos}</b><span>Clases asignadas</span></div>
+        </div>"""
+    )
+
+    if not grupos:
+        html.append('<p class="vacio">No hay ambientes registrados en el sistema.</p>')
+    else:
+        for g in grupos:
+            cap_sector = sum(int(s.get("capacidad") or 0) for s in g["filas"])
+            usos_sector = sum(int(s.get("usos") or 0) for s in g["filas"])
+            html.append(
+                f'<div class="sec-title">{_esc(g["sector"])} &bull; '
+                f'{g["total"]} ambiente(s) &bull; Capacidad: {cap_sector} puesto(s)</div>'
+            )
+            html.append(
+                """<table><thead><tr>
+                <th>Código</th><th class="num">Capacidad</th><th>Edificio / Ubicación</th>
+                <th>Tipo</th><th class="num">Clases asignadas</th>
+                </tr></thead><tbody>"""
+            )
+            for s in g["filas"]:
+                tipo = "Camillas" if s.get("es_camillas") else "Salón"
+                html.append(
+                    f"<tr><td><strong>{_esc(s['codigo'])}</strong></td>"
+                    f"<td class='num'>{int(s.get('capacidad') or 0)}</td>"
+                    f"<td>{_esc(s.get('edificio') or '—')}</td>"
+                    f"<td>{tipo}</td>"
+                    f"<td class='num'>{int(s.get('usos') or 0)}</td></tr>"
+                )
+            html.append(
+                f"<tr class='subtotal-row'><td>Subtotal {_esc(g['sector'])}</td>"
+                f"<td class='num'>{cap_sector}</td><td colspan='2'>{g['total']} ambiente(s)</td>"
+                f"<td class='num'>{usos_sector}</td></tr>"
+            )
             html.append("</tbody></table>")
 
     html.append("</body></html>")

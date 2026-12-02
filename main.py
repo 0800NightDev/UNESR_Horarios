@@ -44,7 +44,7 @@ def esperar_servidor(url: str, timeout: float = 60.0) -> bool:
         try:
             # Con Supabase la primera petición puede tardar varios segundos:
             # un timeout de 1 s cerraba el programa antes de que arrancara.
-            if httpx.get(url, timeout=10.0).status_code == 200:
+            if httpx.get(url, timeout=10.0).status_code in (200, 302, 303):
                 return True
         except Exception:
             time.sleep(0.15)

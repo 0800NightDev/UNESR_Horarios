@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UNESR · Iniciar sesión</title>
+<script>
+(function(){
+  try{
+    var t = localStorage.getItem('unesr_tema');
+    if(t === 'dark'){ document.documentElement.setAttribute('data-theme', 'dark'); }
+  }catch(e){}
+})();
+</script>
+<style>
+:root{
+  --primary:#1d4ed8;--primary-hover:#1e40af;--primary-soft:#dbeafe;--primary-soft-text:#1e3a8a;
+  --dark:#0f172a;--text:#0f172a;--text-soft:#334155;
+  --bg:#f8fafc;--surface:#ffffff;--surface-2:#f1f5f9;
+  --border:#e2e8f0;--border-strong:#cbd5e1;--muted:#64748b;
+  --shadow:0 10px 30px rgba(15,23,42,.08);
+  --badge-ok-bg:#dcfce7;--badge-ok-text:#166534;
+  --badge-bad-bg:#fee2e2;--badge-bad-text:#991b1b;
+  --badge-warn-bg:#fef3c7;--badge-warn-text:#92400e;
+  --badge-bg:#dbeafe;--badge-text:#1e40af;
+}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --primary:#3b82f6;--primary-hover:#2563eb;--primary-soft:#1e3a5f;--primary-soft-text:#bfdbfe;
+  --dark:#f1f5f9;--text:#e2e8f0;--text-soft:#cbd5e1;
+  --bg:#0b1120;--surface:#111827;--surface-2:#1e293b;
+  --border:#243247;--border-strong:#334155;--muted:#94a3b8;
+  --shadow:0 14px 36px rgba(0,0,0,.45);
+  --badge-ok-bg:#064e3b;--badge-ok-text:#6ee7b7;
+  --badge-bad-bg:#450a0a;--badge-bad-text:#fca5a5;
+  --badge-warn-bg:#451a03;--badge-warn-text:#fcd34d;
+  --badge-bg:#1e3a5f;--badge-text:#93c5fd;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;display:flex;align-items:center;justify-content:center;padding:24px}
+.auth-wrap{width:min(430px,100%)}
+.auth-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px 26px;box-shadow:var(--shadow)}
+.auth-brand{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.auth-brand img{width:52px;height:52px;object-fit:contain;border-radius:10px;background:#fff;padding:3px;border:1px solid var(--border)}
+.auth-brand h1{font-size:17px;margin:0;color:var(--dark)}
+.auth-brand p{margin:3px 0 0;color:var(--muted);font-size:12px}
+h2{font-size:20px;margin:0 0 4px;color:var(--dark)}
+.sub{color:var(--muted);margin:0 0 18px;font-size:13px;line-height:1.45}
+.campo{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+label{font-size:12px;font-weight:600;color:var(--text-soft)}
+input{border:1px solid var(--border-strong);border-radius:9px;padding:10px 12px;font:inherit;font-size:14px;background:var(--surface);color:var(--dark);width:100%}
+input:focus{outline:2px solid #93c5fd;border-color:var(--primary)}
+.btn{border:0;border-radius:9px;padding:11px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;justify-content:center;align-items:center;gap:8px;width:100%;text-decoration:none}
+.btn-primary{background:var(--primary);color:#fff}.btn-primary:hover{background:var(--primary-hover)}
+.btn-light{background:var(--surface-2);color:var(--text);border:1px solid var(--border)}.btn-light:hover{filter:brightness(.96);text-decoration:none}
+.alert{border-radius:9px;padding:10px 12px;margin-bottom:14px;font-size:13px;line-height:1.4}
+.alert-success{background:var(--badge-ok-bg);color:var(--badge-ok-text)}
+.alert-danger{background:var(--badge-bad-bg);color:var(--badge-bad-text)}
+.alert-warning{background:var(--badge-warn-bg);color:var(--badge-warn-text)}
+.alert-info{background:var(--badge-bg);color:var(--badge-text)}
+.auth-footer{margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px;text-align:center;font-size:13px;color:var(--muted)}
+.auth-top{display:flex;justify-content:flex-end;margin-bottom:10px}
+.btn-tema{border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:99px;padding:6px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-top">
+    <button type="button" class="btn-tema" id="btn-toggle-tema" onclick="alternarTema()">☾ Modo oscuro</button>
+  </div>
+  <div class="auth-card">
+    <div class="auth-brand">
+      <img src="/logo.png" alt="UNESR">
+      <div>
+        <h1>UNESR · Núcleo Palo Verde</h1>
+        <p>Sistema de Oferta Académica y Horarios</p>
+      </div>
+    </div>
+    <h2>Iniciar sesión</h2>
+    <p class="sub">Ingrese sus credenciales para acceder al sistema.</p>
+
+    {% with msgs = get_flashed_messages(with_categories=true) %}
+      {% for cat,msg in msgs %}
+        <div class="alert alert-{{ 'success' if cat=='success' else 'danger' if cat=='danger' else 'warning' if cat=='warning' else 'info' }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% if not hay_usuarios %}
+    <div class="alert alert-info">Aún no hay usuarios registrados. Cree su primera cuenta en el apartado de registro.</div>
+    {% endif %}
+
+    <form method="post" action="/login">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <div class="campo">
+        <label for="login-usuario">Usuario *</label>
+        <input id="login-usuario" name="usuario" required autofocus autocomplete="username" value="{{ usuario_form or '' }}" placeholder="Ej. coordinador">
+      </div>
+      <div class="campo">
+        <label for="login-password">Contraseña *</label>
+        <input id="login-password" name="password" type="password" required autocomplete="current-password" placeholder="Ingrese su contraseña">
+      </div>
+      <button type="submit" class="btn btn-primary">Ingresar al sistema</button>
+    </form>
+
+    <div class="auth-footer">
+      <span>¿No tiene cuenta registrada?</span>
+      <a class="btn btn-light" href="/registro">＋ Registrar nuevo usuario</a>
+    </div>
+  </div>
+</div>
+<script>
+function sincronizarBotonTema(){
+  var btn = document.getElementById('btn-toggle-tema');
+  if(!btn) return;
+  var oscuro = document.documentElement.getAttribute('data-theme') === 'dark';
+  btn.textContent = oscuro ? '☀ Modo claro' : '☾ Modo oscuro';
+}
+function alternarTema(){
+  var oscuro = document.documentElement.getAttribute('data-theme') === 'dark';
+  if(oscuro){
+    document.documentElement.removeAttribute('data-theme');
+    try{ localStorage.setItem('unesr_tema', 'light'); }catch(e){}
+  }else{
+    document.documentElement.setAttribute('data-theme', 'dark');
+    try{ localStorage.setItem('unesr_tema', 'dark'); }catch(e){}
+  }
+  sincronizarBotonTema();
+}
+sincronizarBotonTema();
+</script>
+</body>
+</html>

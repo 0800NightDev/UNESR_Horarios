@@ -1,14 +1,4 @@
-"""Capa de acceso a datos unificada.
-
-Backend por defecto: Supabase (PostgREST sobre HTTPS -> sin DLLs nativas,
-ideal para PyInstaller en Windows). Si no hay credenciales, usa SQLite local.
-
-Variables de entorno (.env):
-    SUPABASE_URL=https://xxxx.supabase.co
-    SUPABASE_KEY=eyJ...            # service_role recomendada (o anon con RLS)
-    DB_BACKEND=auto                 # auto | supabase | sqlite
-    DATABASE_PATH=data/universidad_horarios.db
-"""
+"""Capa de acceso a datos unificada (SQLite + Supabase) con protección contra duplicados, respaldos y configuración persistente."""
 from __future__ import annotations
 
 import json
@@ -19,12 +9,10 @@ import sqlite3
 import sys
 import threading
 import unicodedata
-from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-# En PyInstaller, los recursos (templates, data, assets) se extraen a _MEIPASS.
-# La BD escribible se coloca junto al ejecutable (o en el directorio del usuario).
 EMPACETADO = getattr(sys, "frozen", False)
 RECURSOS = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 ROOT = RECURSOS if EMPACETADO else Path(__file__).resolve().parent.parent
@@ -46,13 +34,13 @@ if not DB_PATH.is_absolute():
 
 DIAS_ORDEN = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
 FRANJAS = [
-    ("07:40", "09:20"), ("09:20", "10:50"), ("10:50", "12:10"),
-    ("12:30", "13:50"), ("14:10", "15:30"), ("15:40", "17:00"), ("17:10", "18:30"),
+    ("07:00", "07:45"), ("07:45", "08:30"), ("08:30", "09:15"),
+    ("09:20", "10:05"), ("10:05", "10:50"), ("10:50", "11:35"),
+    ("11:35", "12:15"), ("12:30", "13:15"), ("13:15", "14:00"),
+    ("14:10", "14:55"), ("14:55", "15:35"), ("15:40", "16:25"),
+    ("16:25", "17:10"), ("17:10", "18:00"), ("18:00", "18:45"),
 ]
 CAPACIDAD_DEFECTO = 45
-# Inventario oficial: numeración global consecutiva por piso (37 salones) más
-# 2 satelitales y 2 virtuales. Solo estos 41 ambientes se muestran y se pueden
-# asignar; cualquier otro código que aparezca en una importación se ignora.
 AMBIENTES_OFICIALES: Tuple[str, ...] = tuple(
     [f"P1-{n:02d}" for n in range(1, 9)]
     + [f"P2-{n:02d}" for n in range(9, 23)]
@@ -62,16 +50,116 @@ AMBIENTES_OFICIALES: Tuple[str, ...] = tuple(
 )
 AMBIENTES_ESPECIALES = ["SATELITAL-01", "SATELITAL-02", "VIRTUAL-01", "VIRTUAL-02"]
 
+CARRERAS_CANONICAS: Tuple[str, ...] = (
+    "Administración - Administración de Recursos Humanos",
+    "Administración - Recursos Materiales y Financieros",
+    "Administración - Informática",
+    "Administración - Mercadeo",
+    "Administración - Organización y Sistemas",
+    "Educación - Docencia en Matemáticas",
+    "Educación - Docencia en Idioma Inglés",
+    "Educación Inicial - Sin Mención",
+    "Educación Integral - Sin Mención",
+    "PNF Fisioterapia",
+    "PNF Veterinaria",
+    "PNF Agroecología",
+)
+
+_ALIAS_CARRERAS_RAW: Dict[str, str] = {
+    "ARRHH_2024": "Administración - Administración de Recursos Humanos",
+    "ARRHH 2024": "Administración - Administración de Recursos Humanos",
+    "ARRHH": "Administración - Administración de Recursos Humanos",
+    "ARMF 2024": "Administración - Recursos Materiales y Financieros",
+    "ARMF_2024": "Administración - Recursos Materiales y Financieros",
+    "ARMF": "Administración - Recursos Materiales y Financieros",
+    "AINF_2024": "Administración - Informática",
+    "AINF 2024": "Administración - Informática",
+    "AINF": "Administración - Informática",
+    "AMER_2024": "Administración - Mercadeo",
+    "AMER 2024": "Administración - Mercadeo",
+    "AMER": "Administración - Mercadeo",
+    "AOYS_2024": "Administración - Organización y Sistemas",
+    "AOYS 2024": "Administración - Organización y Sistemas",
+    "AOYS": "Administración - Organización y Sistemas",
+    "EDMT_2024": "Educación - Docencia en Matemáticas",
+    "EDMT 2024": "Educación - Docencia en Matemáticas",
+    "EDMT": "Educación - Docencia en Matemáticas",
+    "EDII_2024": "Educación - Docencia en Idioma Inglés",
+    "EDII 2024": "Educación - Docencia en Idioma Inglés",
+    "EDII": "Educación - Docencia en Idioma Inglés",
+    "EINI_2024": "Educación Inicial - Sin Mención",
+    "EINI 2024": "Educación Inicial - Sin Mención",
+    "EINI": "Educación Inicial - Sin Mención",
+    "EINT_2024": "Educación Integral - Sin Mención",
+    "EINT 2024": "Educación Integral - Sin Mención",
+    "EINT": "Educación Integral - Sin Mención",
+    "ADMINISTRACION - RECURSOS HUMANOS": "Administración - Administración de Recursos Humanos",
+    "ADMINISTRACION MENCION RECURSOS HUMANOS": "Administración - Administración de Recursos Humanos",
+    "ADMINISTRACION MENCION ADMINISTRACION DE RECURSOS HUMANOS": "Administración - Administración de Recursos Humanos",
+    "ADMINISTRACION DE RECURSOS HUMANOS": "Administración - Administración de Recursos Humanos",
+    "RECURSOS HUMANOS": "Administración - Administración de Recursos Humanos",
+    "RRHH": "Administración - Administración de Recursos Humanos",
+    "R.R.H.H.": "Administración - Administración de Recursos Humanos",
+    "ADMINISTRACION MENCION RECURSOS MATERIALES Y FINANCIEROS": "Administración - Recursos Materiales y Financieros",
+    "RECURSOS MATERIALES Y FINANCIEROS": "Administración - Recursos Materiales y Financieros",
+    "RMF": "Administración - Recursos Materiales y Financieros",
+    "R.M.F.": "Administración - Recursos Materiales y Financieros",
+    "ADMINISTRACION MENCION INFORMATICA": "Administración - Informática",
+    "INFORMATICA": "Administración - Informática",
+    "ADMINISTRACION MENCION MERCADEO": "Administración - Mercadeo",
+    "MERCADEO": "Administración - Mercadeo",
+    "ADMINISTRACION MENCION ORGANIZACION Y SISTEMAS": "Administración - Organización y Sistemas",
+    "ORGANIZACION Y SISTEMAS": "Administración - Organización y Sistemas",
+    "OYS": "Administración - Organización y Sistemas",
+    "O Y S": "Administración - Organización y Sistemas",
+    "EDUCACION - DOCENCIA EN MATEMATICA": "Educación - Docencia en Matemáticas",
+    "EDUCACION - MATEMATICAS": "Educación - Docencia en Matemáticas",
+    "EDUCACION - MATEMATICA": "Educación - Docencia en Matemáticas",
+    "EDUCACION MENCION DOCENCIA EN MATEMATICAS": "Educación - Docencia en Matemáticas",
+    "EDUCACION MENCION DOCENCIA EN MATEMATICA": "Educación - Docencia en Matemáticas",
+    "EDUCACION MENCION MATEMATICAS": "Educación - Docencia en Matemáticas",
+    "EDUCACION MENCION MATEMATICA": "Educación - Docencia en Matemáticas",
+    "DOCENCIA EN MATEMATICAS": "Educación - Docencia en Matemáticas",
+    "DOCENCIA EN MATEMATICA": "Educación - Docencia en Matemáticas",
+    "MATEMATICAS": "Educación - Docencia en Matemáticas",
+    "MATEMATICA": "Educación - Docencia en Matemáticas",
+    "EDUCACION - INGLES": "Educación - Docencia en Idioma Inglés",
+    "EDUCACION - IDIOMA INGLES": "Educación - Docencia en Idioma Inglés",
+    "EDUCACION - DOCENCIA EN INGLES": "Educación - Docencia en Idioma Inglés",
+    "EDUCACION MENCION DOCENCIA EN IDIOMA INGLES": "Educación - Docencia en Idioma Inglés",
+    "EDUCACION MENCION DOCENCIA EN INGLES": "Educación - Docencia en Idioma Inglés",
+    "EDUCACION MENCION IDIOMA INGLES": "Educación - Docencia en Idioma Inglés",
+    "EDUCACION MENCION INGLES": "Educación - Docencia en Idioma Inglés",
+    "DOCENCIA EN IDIOMA INGLES": "Educación - Docencia en Idioma Inglés",
+    "DOCENCIA EN INGLES": "Educación - Docencia en Idioma Inglés",
+    "IDIOMA INGLES": "Educación - Docencia en Idioma Inglés",
+    "INGLES": "Educación - Docencia en Idioma Inglés",
+    "EDUCACION INICIAL": "Educación Inicial - Sin Mención",
+    "EDUCACION - INICIAL": "Educación Inicial - Sin Mención",
+    "EDUCACION - EDUCACION INICIAL": "Educación Inicial - Sin Mención",
+    "EDUCACION MENCION INICIAL": "Educación Inicial - Sin Mención",
+    "EDUCACION MENCION EDUCACION INICIAL": "Educación Inicial - Sin Mención",
+    "INICIAL": "Educación Inicial - Sin Mención",
+    "EDUCACION INTEGRAL": "Educación Integral - Sin Mención",
+    "EDUCACION - INTEGRAL": "Educación Integral - Sin Mención",
+    "EDUCACION - EDUCACION INTEGRAL": "Educación Integral - Sin Mención",
+    "EDUCACION MENCION INTEGRAL": "Educación Integral - Sin Mención",
+    "EDUCACION MENCION EDUCACION INTEGRAL": "Educación Integral - Sin Mención",
+    "INTEGRAL": "Educación Integral - Sin Mención",
+    "PNF EN FISIOTERAPIA": "PNF Fisioterapia",
+    "FISIOTERAPIA": "PNF Fisioterapia",
+    "PNF EN MEDICINA VETERINARIA": "PNF Veterinaria",
+    "PNF MEDICINA VETERINARIA": "PNF Veterinaria",
+    "MEDICINA VETERINARIA": "PNF Veterinaria",
+    "VETERINARIA": "PNF Veterinaria",
+    "PNF EN AGROECOLOGIA": "PNF Agroecología",
+    "AGROECOLOGIA": "PNF Agroecología",
+}
+
 _local = threading.local()
 
 
 def _env() -> Dict[str, str]:
-    """Carga .env simple sin dependencias externas.
-
-    En el ejecutable se busca también junto al .exe y en la carpeta de datos
-    del usuario (APPDATA en Windows), para no tener que incrustar credenciales
-    dentro del bundle. Las variables de entorno reales tienen prioridad.
-    """
     rutas = [ROOT / ".env"]
     if EMPACETADO:
         rutas += [Path(sys.executable).resolve().parent / ".env",
@@ -96,13 +184,48 @@ def configuracion() -> Dict[str, str]:
     return cfg
 
 
+_supabase_probe: Dict[str, Any] = {"key": None, "at": 0.0, "ok": False}
+_supabase_probe_lock = threading.Lock()
+
+
+def _supabase_disponible(url: str, key: str) -> bool:
+    import time
+    import httpx
+
+    if not url or not key:
+        return False
+    if "TU_PROYECTO" in url or "PEGAR_AQUI" in key:
+        return False
+    ahora = time.monotonic()
+    clave = (url.rstrip("/"), key)
+    with _supabase_probe_lock:
+        if _supabase_probe["key"] == clave and (ahora - _supabase_probe["at"]) < 30.0:
+            return bool(_supabase_probe["ok"])
+    ok = False
+    try:
+        endpoint = f"{url.rstrip('/')}/rest/v1/facultades"
+        headers = {"apikey": key, "Authorization": f"Bearer {key}"}
+        with httpx.Client(timeout=3.0) as client:
+            resp = client.get(endpoint, headers=headers, params={"select": "id", "limit": 1})
+            ok = resp.status_code < 500
+    except Exception:
+        ok = False
+    with _supabase_probe_lock:
+        _supabase_probe.update(key=clave, at=time.monotonic(), ok=ok)
+    return ok
+
+
 def backend_activo() -> str:
     cfg = configuracion()
     mode = cfg.get("DB_BACKEND", "auto").lower()
     if mode == "sqlite":
         return "sqlite"
-    if cfg.get("SUPABASE_URL") and cfg.get("SUPABASE_KEY"):
-        return "supabase" if mode in ("auto", "supabase") else "sqlite"
+    url = cfg.get("SUPABASE_URL", "")
+    key = cfg.get("SUPABASE_KEY", "")
+    if mode == "supabase":
+        return "supabase" if (url and key) else "sqlite"
+    if mode == "auto" and url and key:
+        return "supabase" if _supabase_disponible(url, key) else "sqlite"
     return "sqlite"
 
 
@@ -147,6 +270,63 @@ def _sqlite_executescript(sql: str) -> None:
         conn.close()
 
 
+# ──────────────────── Respaldos e integridad (SQLite) ────────────────────
+
+def respaldar_bd(etiqueta: str = "auto", max_copias: int = 15) -> Optional[Path]:
+    if backend_activo() != "sqlite" or not DB_PATH.exists():
+        return None
+    carpeta = DB_PATH.parent / "backups"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    etq = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(etiqueta or "auto")).strip("_") or "auto"
+    marca = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:18]
+    destino = carpeta / f"{DB_PATH.stem}_{etq}_{marca}.db"
+    src = sqlite3.connect(DB_PATH, timeout=30)
+    dst = sqlite3.connect(destino, timeout=30)
+    try:
+        src.backup(dst)
+        dst.commit()
+    finally:
+        dst.close()
+        src.close()
+    try:
+        copias = sorted(
+            carpeta.glob(f"{DB_PATH.stem}_*.db"),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        for vieja in copias[max_copias:]:
+            vieja.unlink(missing_ok=True)
+    except Exception:
+        pass
+    return destino
+
+
+def restaurar_bd(ruta_backup: Optional[Path]) -> bool:
+    if backend_activo() != "sqlite" or not ruta_backup or not Path(ruta_backup).exists():
+        return False
+    src = sqlite3.connect(ruta_backup, timeout=30)
+    dst = sqlite3.connect(DB_PATH, timeout=30)
+    try:
+        src.backup(dst)
+        dst.commit()
+        return True
+    finally:
+        dst.close()
+        src.close()
+
+
+def verificar_integridad() -> Tuple[bool, str]:
+    if backend_activo() != "sqlite" or not DB_PATH.exists():
+        return True, "ok"
+    conn = _sqlite_conn()
+    try:
+        fila = conn.execute("PRAGMA integrity_check").fetchone()
+        res = str(fila[0]) if fila else "error"
+        return res.lower() == "ok", res
+    finally:
+        conn.close()
+
+
 # ─────────────────────────── Supabase / PostgREST ───────────────────────────
 
 def _rest(sql_or_table: str, method: str = "GET", params: Optional[Dict] = None,
@@ -181,11 +361,27 @@ def _rest(sql_or_table: str, method: str = "GET", params: Optional[Dict] = None,
         raise DatabaseError(f"No se pudo conectar con Supabase: {exc}") from exc
 
 
-def _parse_where(sql: str) -> Tuple[str, List[Tuple[str, str, Any]]]:
-    """Traduce un WHERE simple de SQLite a filtros PostgREST.
+def _rest_all_rows(tabla: str) -> List[Dict]:
+    salida: List[Dict] = []
+    inicio = 0
+    paso = 1000
+    while True:
+        lote = _rest(
+            tabla,
+            "GET",
+            {"select": "*"},
+            extra_headers={"Range": f"{inicio}-{inicio + paso - 1}"},
+        ) or []
+        if not lote:
+            break
+        salida.extend(lote)
+        if len(lote) < paso:
+            break
+        inicio += paso
+    return salida
 
-    Soporta: col = ?, col != ?, col IN (?,?), AND, ORDER BY y LIMIT.
-    """
+
+def _parse_where(sql: str) -> Tuple[str, List[Tuple[str, str, Any]]]:
     text = " ".join(sql.split())
     where: List[Tuple[str, str, Any]] = []
     if " WHERE " in text:
@@ -213,17 +409,14 @@ def _table_from_select(sql: str) -> str:
 
 # ─────────────────────────── API pública ───────────────────────────
 
-# Caché de Supabase -> SQLite en memoria. Las consultas con JOIN no se pueden
-# traducir a PostgREST; en vez de caer a la BD local (datos desactualizados),
-# replicamos las tablas remotas a una BD efímera y ejecutamos el SQL original.
 _mem_cache: Dict[str, Any] = {"at": 0.0, "conn": None}
 TABLAS_REMOTAS = ["facultades", "carreras", "salones", "profesores",
                   "disponibilidades", "planes_estudio", "materias",
-                  "carga_academica", "asignaciones_horario", "configuracion"]
+                  "carga_academica", "asignaciones_horario", "configuracion",
+                  "usuarios"]
 
 
 def _supabase_mem_conn() -> sqlite3.Connection:
-    import re
     import time
 
     ahora = time.monotonic()
@@ -234,7 +427,7 @@ def _supabase_mem_conn() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     for tabla in TABLAS_REMOTAS:
         try:
-            filas = _rest(tabla, "GET", {"select": "*"}) or []
+            filas = _rest_all_rows(tabla)
         except DatabaseError:
             continue
         if not filas:
@@ -263,7 +456,6 @@ def _supabase_mem_conn() -> sqlite3.Connection:
 
 
 def query(sql: str, params: Sequence = ()) -> List[Dict[str, Any]]:
-    """SELECT. Consultas simples -> PostgREST; JOINs -> caché SQLite de Supabase."""
     if backend_activo() == "sqlite":
         return _sqlite_query(sql, params)
     try:
@@ -274,14 +466,6 @@ def query(sql: str, params: Sequence = ()) -> List[Dict[str, Any]]:
 
 
 def _rest_query(sql: str, params: Sequence) -> List[Dict]:
-    """Traduce SELECT simples a PostgREST.
-
-    PostgREST no interpreta SQL: `select` solo admite nombres de columna. Por eso
-    `AS` y `DISTINCT` se normalizan aquí (y se reaplican en Python), mientras que
-    JOINs, subconsultas, funciones y WHERE no traducibles lanzan
-    ``DatabaseError`` para que ``query()`` los ejecute en la caché SQLite remota.
-    Nunca se envía un fragmento de SQL tal cual: eso producía los 42703.
-    """
     text = " ".join(sql.split())
     if not re.match(r"^SELECT\s", text, re.I) or " FROM " not in text:
         raise DatabaseError(f"SELECT no traducible a PostgREST: {sql[:120]}")
@@ -289,12 +473,10 @@ def _rest_query(sql: str, params: Sequence) -> List[Dict]:
     selects = text.split(" FROM ", 1)[0][6:].strip()
     table = _table_from_select(text)
 
-    # COUNT(*) se resuelve con Prefer: count=exact (Content-Range), no como columna.
     mcount = re.fullmatch(r"COUNT\s*\(\s*\*\s*\)(?:\s+(?:AS\s+)?([A-Za-z_]\w*))?",
                           selects, re.I)
     if mcount:
         if " JOIN " in text or " WHERE " in text:
-            # De lo contrario se contaría la tabla completa, ignorando filtros.
             raise DatabaseError("COUNT(*) con JOIN/WHERE -> caché SQLite")
         alias = mcount.group(1) or "n"
         _, hdrs = _rest(table, "GET", {"select": "id", "limit": 1},
@@ -308,7 +490,6 @@ def _rest_query(sql: str, params: Sequence) -> List[Dict]:
                 pass
         return [{alias: total}]
 
-    # --- SELECT: solo columnas, con DISTINCT y AS reaplicados en Python ---
     cols: List[str] = []
     alias_map: Dict[str, str] = {}
     distinct = False
@@ -329,7 +510,6 @@ def _rest_query(sql: str, params: Sequence) -> List[Dict]:
             continue
         raise DatabaseError(f"SELECT no traducible a PostgREST: {item}")
 
-    # --- WHERE: traducir TODAS las condiciones; nunca descartar una ---
     params_list = list(params)
     filters: List[str] = []
     cond = ""
@@ -407,13 +587,6 @@ def _rest_query(sql: str, params: Sequence) -> List[Dict]:
 
 
 def _rest_val(v: Any) -> str:
-    """Valor literal para filtros PostgREST.
-
-    NO se envuelve entre comillas dobles: este PostgREST interpreta las comas
-    como parte del valor y las comillas Like literalmente (un nombre como
-    'Ética, Valores y Autobiografía' deja de encontrarse). httpx ya codifica
-    los parámetros en la URL.
-    """
     if v is None:
         return "null"
     if isinstance(v, bool):
@@ -426,7 +599,6 @@ def _invalidar_cache() -> None:
 
 
 def execute(sql: str, params: Sequence = ()) -> int:
-    """INSERT/UPDATE/DELETE. Devuelve lastrowid (SQLite) o 1."""
     if backend_activo() == "sqlite":
         return _sqlite_execute(sql, params)
     resultado = _rest_write(sql, params)
@@ -438,8 +610,6 @@ def execute(sql: str, params: Sequence = ()) -> int:
 
 
 def _rest_write(sql: str, params: Sequence) -> Any:
-    import re
-
     text = " ".join(sql.split())
     vals = list(params)
     m = re.match(r"INSERT INTO (\w+)\s*\(([^)]+)\)\s*VALUES\s*\(([^)]+)\)", text, re.I)
@@ -455,9 +625,8 @@ def _rest_write(sql: str, params: Sequence) -> Any:
             c, _, v = item.partition("=")
             assignments[c.strip()] = vals.pop(0) if vals else None
         pk = vals.pop(0) if vals else None
-        # Quitar el id del cuerpo para no intentar cambiarlo.
         assignments.pop("id", None)
-        return _rest(table, "PATCH", {"id": f"eq.{_rest_val(pk)}"}, assignments)
+        return _rest(table, "PATCH", {key: f"eq.{_rest_val(pk)}"}, assignments)
     m = re.match(r"DELETE FROM (\w+) WHERE (\w+)\s*=\s*\?", text, re.I)
     if m:
         return _rest(m.group(1), "DELETE", {m.group(2): f"eq.{_rest_val(vals[0])}"})
@@ -465,7 +634,6 @@ def _rest_write(sql: str, params: Sequence) -> Any:
 
 
 def borrar_donde(tabla: str, campo: str, valor: Any) -> None:
-    """DELETE genérico que funciona en ambos backends."""
     if backend_activo() == "sqlite":
         execute(f"DELETE FROM {tabla} WHERE {campo} = ?", (valor,))
     else:
@@ -474,7 +642,6 @@ def borrar_donde(tabla: str, campo: str, valor: Any) -> None:
 
 
 def borrar_donde_neq(tabla: str, campo: str, valor: Any) -> None:
-    """DELETE de todas las filas cuyo campo DIFIERE de valor (ambos backends)."""
     if backend_activo() == "sqlite":
         execute(f"DELETE FROM {tabla} WHERE {campo} != ?", (valor,))
     else:
@@ -496,17 +663,14 @@ def exec_many(sql: str, seq: Iterable[Sequence]) -> None:
 
 
 def init_db() -> None:
-    """Crea el esquema local. En Supabase se ejecuta sql/schema.sql una vez."""
     if backend_activo() != "sqlite":
         return
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    # Primera ejecución del .exe: copiar la BD semilla incluida en el paquete.
     if not DB_PATH.exists():
         semilla = RECURSOS / "data" / DB_PATH.name
         if semilla.exists():
             shutil.copy2(semilla, DB_PATH)
     _sqlite_executescript("""
-    -- Migración proveedora de columnas nuevas sobre BDs históricas.
     CREATE TABLE IF NOT EXISTS facultades (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL UNIQUE);
     CREATE TABLE IF NOT EXISTS carreras (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL,
         facultad_id INTEGER NOT NULL, codigo TEXT DEFAULT '', UNIQUE(nombre, facultad_id),
@@ -514,7 +678,11 @@ def init_db() -> None:
     CREATE TABLE IF NOT EXISTS salones (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT NOT NULL UNIQUE,
         capacidad INTEGER DEFAULT 40, edificio TEXT DEFAULT 'Edificio Principal', es_camillas INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS profesores (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL UNIQUE,
-        cedula TEXT DEFAULT '', email TEXT DEFAULT '', condicion TEXT DEFAULT 'Contratado/a', mencion TEXT DEFAULT '');
+        cedula TEXT DEFAULT '', email TEXT DEFAULT '', telefono TEXT DEFAULT '', titulo TEXT DEFAULT '',
+        condicion TEXT DEFAULT 'Contratado/a', mencion TEXT DEFAULT '');
+    CREATE TABLE IF NOT EXISTS usuarios (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario TEXT NOT NULL UNIQUE,
+        nombre_completo TEXT NOT NULL DEFAULT '', email TEXT DEFAULT '', rol TEXT DEFAULT 'Usuario',
+        password_hash TEXT NOT NULL, creado_en TEXT DEFAULT '');
     CREATE TABLE IF NOT EXISTS disponibilidades (id INTEGER PRIMARY KEY AUTOINCREMENT,
         profesor_id INTEGER NOT NULL, dia TEXT NOT NULL, hora_inicio TEXT NOT NULL, hora_fin TEXT NOT NULL,
         UNIQUE(profesor_id,dia,hora_inicio,hora_fin), FOREIGN KEY(profesor_id) REFERENCES profesores(id) ON DELETE CASCADE);
@@ -549,14 +717,44 @@ def init_db() -> None:
     CREATE INDEX IF NOT EXISTS idx_materias_carrera ON materias(carrera_id);
     CREATE INDEX IF NOT EXISTS idx_plan_carrera ON planes_estudio(carrera_id);
     """)
-    # Columnas añadidas en versiones nuevas (SQLite no tiene ADD COLUMN IF NOT EXISTS).
     for tabla, columna, ddl in [
         ("carreras", "codigo", "TEXT DEFAULT ''"),
         ("planes_estudio", "ciclo", "TEXT DEFAULT ''"),
+        ("profesores", "telefono", "TEXT DEFAULT ''"),
+        ("profesores", "titulo", "TEXT DEFAULT ''"),
     ]:
         cols = {r["name"] for r in _sqlite_query(f"PRAGMA table_info({tabla})")}
         if columna not in cols:
             _sqlite_execute(f"ALTER TABLE {tabla} ADD COLUMN {columna} {ddl}")
+
+
+# ──────────────────── Configuración persistente ────────────────────
+
+def get_config(clave: str, default: str = "") -> str:
+    """Lee un ajuste persistente de la tabla ``configuracion`` (SQLite o Supabase)."""
+    try:
+        rows = query("SELECT valor FROM configuracion WHERE clave = ? LIMIT 1", (str(clave),))
+        if rows and rows[0].get("valor") is not None:
+            return str(rows[0]["valor"])
+    except Exception:
+        pass
+    return default
+
+
+def set_config(clave: str, valor: str) -> None:
+    """Guarda o actualiza un ajuste persistente en la tabla ``configuracion``."""
+    clave_str = str(clave)
+    valor_str = str(valor)
+    existe = query("SELECT clave FROM configuracion WHERE clave = ? LIMIT 1", (clave_str,))
+    if existe:
+        execute("UPDATE configuracion SET valor = ? WHERE clave = ?", (valor_str, clave_str))
+    else:
+        execute("INSERT INTO configuracion (clave, valor) VALUES (?, ?)", (clave_str, valor_str))
+
+
+def delete_config(clave: str) -> None:
+    """Elimina un ajuste de la tabla ``configuracion``."""
+    borrar_donde("configuracion", "clave", str(clave))
 
 
 # ─────────────────────────── helpers de dominio ───────────────────────────
@@ -569,14 +767,98 @@ def normalizar(texto: Any) -> str:
     return " ".join(t.upper().replace("À", "A").split())
 
 
+def _clave_carrera_suave(texto: Any) -> str:
+    t = normalizar(texto)
+    t = re.sub(r"\s*[-–—:/]+\s*", " - ", t)
+    t = re.sub(r"\s+", " ", t).strip(" -")
+    return t
+
+
+_ALIAS_CARRERAS_NORM: Dict[str, str] = {}
+for _c in CARRERAS_CANONICAS:
+    _ALIAS_CARRERAS_NORM[_clave_carrera_suave(_c)] = _c
+for _k, _v in _ALIAS_CARRERAS_RAW.items():
+    _ALIAS_CARRERAS_NORM[_clave_carrera_suave(_k)] = _v
+
+
+def nombre_carrera_canonico(texto: Any) -> str:
+    limpio = " ".join(str(texto or "").strip().split())
+    if not limpio:
+        return ""
+    if "/" in limpio:
+        limpio = limpio.split("/")[0].strip()
+    clave = _clave_carrera_suave(limpio)
+    if clave in _ALIAS_CARRERAS_NORM:
+        return _ALIAS_CARRERAS_NORM[clave]
+    if "FISIOTERAPIA" in clave:
+        return "PNF Fisioterapia"
+    if "VETERINARIA" in clave:
+        return "PNF Veterinaria"
+    if "AGROECOLOGIA" in clave:
+        return "PNF Agroecología"
+    if "RECURSOS HUMANOS" in clave or "RRHH" in clave or "R.R.H.H" in clave:
+        return "Administración - Administración de Recursos Humanos"
+    if "MATERIALES" in clave and "FINANCIERO" in clave:
+        return "Administración - Recursos Materiales y Financieros"
+    if "ORGANIZACION" in clave and "SISTEMA" in clave:
+        return "Administración - Organización y Sistemas"
+    if "MERCADEO" in clave and ("ADMIN" in clave or "MENCION" in clave or clave == "MERCADEO"):
+        return "Administración - Mercadeo"
+    if "INFORMATICA" in clave and ("ADMIN" in clave or "MENCION" in clave or clave == "INFORMATICA"):
+        return "Administración - Informática"
+    if "MATEMATICA" in clave and ("EDUC" in clave or "DOCENCIA" in clave or "MENCION" in clave or clave in ("MATEMATICA", "MATEMATICAS")):
+        return "Educación - Docencia en Matemáticas"
+    if "INGLES" in clave and ("EDUC" in clave or "DOCENCIA" in clave or "MENCION" in clave or clave in ("INGLES", "IDIOMA INGLES")):
+        return "Educación - Docencia en Idioma Inglés"
+    if "EDUCACION INICIAL" in clave or ("EDUC" in clave and "INICIAL" in clave):
+        return "Educación Inicial - Sin Mención"
+    if "EDUCACION INTEGRAL" in clave or ("EDUC" in clave and "INTEGRAL" in clave):
+        return "Educación Integral - Sin Mención"
+    return limpio
+
+
+def facultad_de_carrera(nombre_carrera: str) -> str:
+    canon = nombre_carrera_canonico(nombre_carrera)
+    clave = normalizar(canon)
+    if clave.startswith("PNF") or any(k in clave for k in ("FISIOTERAPIA", "VETERINARIA", "AGROECOLOGIA")):
+        return "Programas Nacionales de Formación (PNF)"
+    if clave.startswith("EDUCACION"):
+        return "Facultad de Ciencias de la Educación"
+    return "Facultad de Ciencias Económicas y Sociales"
+
+
+def buscar_carrera_existente(nombre: Any) -> Optional[Dict[str, Any]]:
+    canon = nombre_carrera_canonico(nombre)
+    if not canon:
+        return None
+    clave_obj = _clave_carrera_suave(canon)
+    clave_raw = _clave_carrera_suave(nombre)
+    carreras = query("SELECT id, nombre, facultad_id FROM carreras ORDER BY id")
+    for c in carreras:
+        if c["nombre"] == canon:
+            return c
+    for c in carreras:
+        ck = _clave_carrera_suave(nombre_carrera_canonico(c["nombre"]))
+        if ck in (clave_obj, clave_raw) or _clave_carrera_suave(c["nombre"]) in (clave_obj, clave_raw):
+            return c
+    return None
+
+
+def get_or_create_carrera_segura(nombre: Any, permitir_crear: bool = True) -> Optional[int]:
+    canon = nombre_carrera_canonico(nombre)
+    if not canon:
+        return None
+    existente = buscar_carrera_existente(canon)
+    if existente:
+        return int(existente["id"])
+    if not permitir_crear:
+        return None
+    fac_id = get_or_create("facultades", "nombre", facultad_de_carrera(canon))
+    return get_or_create("carreras", "nombre", canon, {"facultad_id": fac_id})
+
+
 def normalizar_entero(valor: Any, *, minimo: int = 0, maximo: Optional[int] = None,
                       default: Optional[int] = 0) -> int:
-    """Convierte a ``int`` solo valores enteros reales.
-
-    Rechaza decimales, notación exponencial y texto (``3.5``, ``1e3``,
-    ``"3 créditos"``). Vacío/``None`` devuelve ``default`` para no romper
-    formularios antiguos. Devuelve siempre ``int``, nunca ``str``.
-    """
     if valor is None or (isinstance(valor, str) and not valor.strip()):
         if default is None:
             raise ValueError("El valor numérico es obligatorio.")
@@ -601,11 +883,6 @@ def normalizar_entero(valor: Any, *, minimo: int = 0, maximo: Optional[int] = No
 
 
 def normalizar_cedula(valor: Any) -> str:
-    """Canonicaliza cédulas venezolanas a ``V-1234567`` / ``E-12345678``.
-
-    Acepta prefijo V/E, con o sin guion, y puntos de miles (``V-1.234.567``).
-    Vacío se conserva como vacío (los datos actuales no tienen cédula cargada).
-    """
     if valor is None:
         return ""
     texto = " ".join(str(valor).strip().upper().split())
@@ -620,8 +897,148 @@ def normalizar_cedula(valor: Any) -> str:
     return f"{texto[0]}-{digitos}"
 
 
-# Orden oficial de ambientes, tomado del inventario del sistema original
-# (database.py / SGHU_Universidad.py de servicio-comunitario-horarios).
+def normalizar_telefono(valor: Any) -> str:
+    if valor is None:
+        return ""
+    texto = " ".join(str(valor).strip().split())
+    if not texto:
+        return ""
+    if len(texto) > 25 or not re.fullmatch(r"[+\d()\s-]{7,25}", texto):
+        raise ValueError("Teléfono inválido. Ejemplos: 0414-1234567 o +58 414 1234567.")
+    digitos = re.sub(r"\D", "", texto)
+    if not 7 <= len(digitos) <= 15:
+        raise ValueError("El teléfono debe tener entre 7 y 15 dígitos.")
+    return texto
+
+
+def normalizar_titulo(valor: Any) -> str:
+    if valor is None:
+        return ""
+    texto = " ".join(str(valor).strip().split())
+    if len(texto) > 80:
+        raise ValueError("El título del docente no puede superar 80 caracteres.")
+    return texto
+
+
+# ──────────────────── Usuarios y autenticación ────────────────────
+
+def normalizar_usuario(valor: Any) -> str:
+    texto = str(valor or "").strip().lower()
+    if not texto:
+        raise ValueError("El nombre de usuario es obligatorio.")
+    if not re.fullmatch(r"[a-z0-9._-]{3,40}", texto):
+        raise ValueError("El usuario debe tener entre 3 y 40 caracteres (letras, números, '.', '_' o '-').")
+    return texto
+
+
+def buscar_usuario(usuario: Any) -> Optional[Dict[str, Any]]:
+    u = str(usuario or "").strip().lower()
+    if not u:
+        return None
+    filas = query(
+        "SELECT id, usuario, nombre_completo, email, rol, password_hash, creado_en "
+        "FROM usuarios WHERE usuario = ? LIMIT 1",
+        (u,),
+    )
+    return filas[0] if filas else None
+
+
+def buscar_usuario_por_id(user_id: Any) -> Optional[Dict[str, Any]]:
+    try:
+        uid = int(user_id)
+    except (TypeError, ValueError):
+        return None
+    filas = query(
+        "SELECT id, usuario, nombre_completo, email, rol, password_hash, creado_en "
+        "FROM usuarios WHERE id = ? LIMIT 1",
+        (uid,),
+    )
+    return filas[0] if filas else None
+
+
+def contar_usuarios() -> int:
+    try:
+        return int(query("SELECT COUNT(*) n FROM usuarios")[0]["n"])
+    except Exception:
+        return 0
+
+
+def tabla_usuarios_disponible() -> bool:
+    try:
+        query("SELECT id FROM usuarios LIMIT 1")
+        return True
+    except Exception:
+        return False
+
+
+def crear_usuario(
+    usuario: str,
+    password: str,
+    nombre_completo: str = "",
+    email: str = "",
+    rol: str = "Usuario",
+) -> Dict[str, Any]:
+    from werkzeug.security import generate_password_hash
+
+    u_clean = normalizar_usuario(usuario)
+    nom_clean = " ".join(str(nombre_completo or "").strip().split())
+    if not nom_clean:
+        raise ValueError("El nombre completo es obligatorio.")
+    clave = str(password or "")
+    if len(clave) < 4:
+        raise ValueError("La contraseña debe tener al menos 4 caracteres.")
+    mail_clean = " ".join(str(email or "").strip().split())
+    rol_clean = " ".join(str(rol or "Usuario").strip().split()) or "Usuario"
+
+    if buscar_usuario(u_clean) is not None:
+        raise ValueError(f"El usuario «{u_clean}» ya está registrado.")
+
+    ahora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    pw_hash = generate_password_hash(clave)
+    uid = execute(
+        "INSERT INTO usuarios (usuario, nombre_completo, email, rol, password_hash, creado_en) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (u_clean, nom_clean, mail_clean, rol_clean, pw_hash, ahora),
+    )
+    creado = buscar_usuario(u_clean)
+    if creado:
+        return creado
+    return {
+        "id": int(uid),
+        "usuario": u_clean,
+        "nombre_completo": nom_clean,
+        "email": mail_clean,
+        "rol": rol_clean,
+        "password_hash": pw_hash,
+        "creado_en": ahora,
+    }
+
+
+def autenticar_usuario(usuario: str, password: str) -> Optional[Dict[str, Any]]:
+    from werkzeug.security import check_password_hash
+
+    u_clean = str(usuario or "").strip().lower()
+    if not u_clean or not password:
+        return None
+    fila = buscar_usuario(u_clean)
+    if not fila:
+        return None
+    if not check_password_hash(str(fila.get("password_hash") or ""), str(password)):
+        return None
+    return fila
+
+
+def verificar_clave_usuario(user_id: Any, password: str) -> bool:
+    from werkzeug.security import check_password_hash
+
+    if not password:
+        return False
+    fila = buscar_usuario_por_id(user_id)
+    if not fila:
+        return False
+    return check_password_hash(str(fila.get("password_hash") or ""), str(password))
+
+
 SECTORES_AMBIENTE: Tuple[Tuple[str, int], ...] = (
     ("Piso 1", 1),
     ("Piso 2", 2),
@@ -635,11 +1052,6 @@ SECTORES_AMBIENTE: Tuple[Tuple[str, int], ...] = (
 
 
 def categoria_ambiente(codigo: Any) -> Tuple[str, int]:
-    """Devuelve ``(sector, prioridad)`` para un código de ambiente.
-
-    Reproduce ``categorizar_piso_ambiente()`` del sistema original: P1, P2, P3,
-    P4, SATELITAL, PB, VIRTUAL y, por último, laboratorios/dependencias varias.
-    """
     c = str(codigo or "").strip().strip("´'`\"").upper()
     for prefijo in ("P1.", "P2.", "P3.", "P4."):
         if c.startswith(prefijo):
@@ -666,14 +1078,12 @@ def categoria_ambiente(codigo: Any) -> Tuple[str, int]:
 
 
 def clave_orden_ambiente(codigo: Any) -> List[Tuple[int, Any]]:
-    """Orden natural: ``P1-2`` antes que ``P1-10`` (no orden alfabético)."""
     c = str(codigo or "").strip().strip("´'`\"").upper()
     return [(0, int(t)) if t.isdigit() else (1, normalizar(t))
             for t in re.split(r"(\d+)", c) if t != ""]
 
 
 def ordenar_ambientes(filas: Iterable[Dict], campo: str = "codigo") -> List[Dict]:
-    """Ordena ambientes por sector y, dentro de cada sector, por número."""
     return sorted(
         filas,
         key=lambda f: (categoria_ambiente(f.get(campo))[1],
@@ -683,7 +1093,6 @@ def ordenar_ambientes(filas: Iterable[Dict], campo: str = "codigo") -> List[Dict
 
 
 def ambientes_oficiales(filas: Iterable[Dict], campo: str = "codigo") -> List[Dict]:
-    """Filtra a los 41 salones oficiales y los deja en el orden correcto."""
     permitidos = set(AMBIENTES_OFICIALES)
     return ordenar_ambientes(
         [f for f in filas if str(f.get(campo) or "").strip().upper() in permitidos],
@@ -692,7 +1101,6 @@ def ambientes_oficiales(filas: Iterable[Dict], campo: str = "codigo") -> List[Di
 
 
 def agrupar_ambientes(filas: Iterable[Dict], campo: str = "codigo") -> List[Dict]:
-    """Agrupa los ambientes ya ordenados para mostrar secciones seguidas por piso."""
     por_sector: Dict[str, List[Dict]] = {}
     for fila in ordenar_ambientes(filas, campo):
         sector, _ = categoria_ambiente(fila.get(campo))
@@ -706,35 +1114,305 @@ def agrupar_ambientes(filas: Iterable[Dict], campo: str = "codigo") -> List[Dict
 
 def get_or_create(table: str, field: str, value: str, extra: Optional[Dict] = None) -> int:
     extra = extra or {}
-    rows = query(f"SELECT id FROM {table} WHERE {field} = ? LIMIT 1", (value,))
-    if rows:
-        return int(rows[0]["id"])
+    val_limpio = " ".join(str(value or "").strip().split())
+    if table == "carreras" and field == "nombre":
+        existente = buscar_carrera_existente(val_limpio)
+        if existente:
+            return int(existente["id"])
+        val_limpio = nombre_carrera_canonico(val_limpio) or val_limpio
+    else:
+        rows = query(f"SELECT id FROM {table} WHERE {field} = ? LIMIT 1", (val_limpio,))
+        if rows:
+            return int(rows[0]["id"])
+        if table in ("facultades", "profesores") and field == "nombre":
+            objetivo = normalizar(val_limpio)
+            for r in query(f"SELECT id, {field} FROM {table}"):
+                if normalizar(r.get(field)) == objetivo:
+                    return int(r["id"])
     cols = [field] + list(extra)
-    vals = [value] + list(extra.values())
+    vals = [val_limpio] + list(extra.values())
     sql = f"INSERT INTO {table} ({','.join(cols)}) VALUES ({','.join('?' for _ in cols)})"
     rid = execute(sql, vals)
-    if not rid:  # Supabase: consultar el id recién creado
-        rows = query(f"SELECT id FROM {table} WHERE {field} = ? LIMIT 1", (value,))
+    if not rid:
+        rows = query(f"SELECT id FROM {table} WHERE {field} = ? LIMIT 1", (val_limpio,))
         rid = rows[0]["id"] if rows else 0
     return int(rid)
 
 
 def get_or_create_materia(nombre: str, carrera_id: int, codigo: str = "",
                           semestre: str = "1er Semestre", creditos: int = 0) -> int:
-    # Punto central de escritura de unidad_credito: todas las importaciones
-    # y cargas pasan por aquí, así que ningún texto llega a una columna INTEGER.
     creditos = normalizar_entero(creditos, minimo=0, maximo=30, default=0)
-    rows = query("SELECT id FROM materias WHERE nombre = ? AND carrera_id = ? LIMIT 1",
-                 (nombre, carrera_id))
-    if rows:
-        mid = int(rows[0]["id"])
-        if codigo or creditos:
-            execute("UPDATE materias SET codigo=?, unidad_credito=? WHERE id=?",
-                    (codigo, creditos, mid))
+    nombre_limpio = " ".join(str(nombre or "").strip().split())
+    cod_limpio = str(codigo or "").strip()
+    sem_limpio = str(semestre or "").strip() or "1er Semestre"
+
+    encontrada: Optional[Dict[str, Any]] = None
+    rows = query(
+        "SELECT id, nombre, codigo, semestre, unidad_credito FROM materias "
+        "WHERE carrera_id = ? ORDER BY id",
+        (int(carrera_id),),
+    )
+    objetivo = normalizar(nombre_limpio)
+    for r in rows:
+        if r["nombre"] == nombre_limpio:
+            encontrada = r
+            break
+    if encontrada is None:
+        for r in rows:
+            if normalizar(r["nombre"]) == objetivo:
+                encontrada = r
+                break
+
+    if encontrada is not None:
+        mid = int(encontrada["id"])
+        cod_final = cod_limpio or (encontrada.get("codigo") or "")
+        uc_actual = int(encontrada.get("unidad_credito") or 0)
+        uc_final = creditos if creditos > 0 else uc_actual
+        sem_actual = str(encontrada.get("semestre") or "").strip()
+        sem_final = sem_actual or sem_limpio
+        if (cod_final != (encontrada.get("codigo") or "")
+                or uc_final != uc_actual
+                or sem_final != sem_actual):
+            execute(
+                "UPDATE materias SET codigo=?, unidad_credito=?, semestre=? WHERE id=?",
+                (cod_final, uc_final, sem_final, mid),
+            )
         return mid
+
     return int(execute(
         "INSERT INTO materias (nombre,codigo,carrera_id,semestre,unidad_credito) VALUES (?,?,?,?,?)",
-        (nombre, codigo, carrera_id, semestre, creditos)))
+        (nombre_limpio, cod_limpio, int(carrera_id), sem_limpio, creditos)))
+
+
+def _fusionar_materia_en(origen_id: int, destino_id: int) -> None:
+    if origen_id == destino_id:
+        return
+    m_orig = query("SELECT codigo, unidad_credito, semestre FROM materias WHERE id=?", (origen_id,))
+    m_dest = query("SELECT codigo, unidad_credito, semestre FROM materias WHERE id=?", (destino_id,))
+    if m_orig and m_dest:
+        o, d = m_orig[0], m_dest[0]
+        cod = (d.get("codigo") or "") or (o.get("codigo") or "")
+        uc = int(d.get("unidad_credito") or 0) or int(o.get("unidad_credito") or 0)
+        sem = (d.get("semestre") or "") or (o.get("semestre") or "1er Semestre")
+        execute("UPDATE materias SET codigo=?, unidad_credito=?, semestre=? WHERE id=?",
+                (cod, uc, sem, destino_id))
+
+    for ca in query("SELECT * FROM carga_academica WHERE materia_id=?", (origen_id,)):
+        cid_orig = int(ca["id"])
+        existe = query(
+            "SELECT id FROM carga_academica WHERE profesor_id=? AND materia_id=? AND seccion=? LIMIT 1",
+            (int(ca["profesor_id"]), destino_id, ca["seccion"]),
+        )
+        if existe:
+            cid_dest = int(existe[0]["id"])
+            for a in query("SELECT id FROM asignaciones_horario WHERE carga_id=?", (cid_orig,)):
+                execute(
+                    "UPDATE asignaciones_horario SET carga_id=?, materia_id=? WHERE id=?",
+                    (cid_dest, destino_id, int(a["id"])),
+                )
+            execute("DELETE FROM carga_academica WHERE id=?", (cid_orig,))
+        else:
+            execute("UPDATE carga_academica SET materia_id=? WHERE id=?", (destino_id, cid_orig))
+
+    for a in query("SELECT id FROM asignaciones_horario WHERE materia_id=?", (origen_id,)):
+        execute("UPDATE asignaciones_horario SET materia_id=? WHERE id=?", (destino_id, int(a["id"])))
+
+    execute("DELETE FROM materias WHERE id=?", (origen_id,))
+
+
+def recuperar_pensum_desde_respaldos_locales() -> int:
+    if backend_activo() != "sqlite":
+        return 0
+    candidatos = [
+        DATA_DIR / "universidad_horarios_backup.db",
+        RECURSOS / "data" / "universidad_horarios_backup.db",
+        DATA_DIR / "universidad_horarios_antes_pnf.db",
+        RECURSOS / "data" / "universidad_horarios_antes_pnf.db",
+    ]
+    carpeta_bk = DB_PATH.parent / "backups"
+    if carpeta_bk.exists():
+        candidatos.extend(sorted(carpeta_bk.glob("*.db"), key=lambda p: p.stat().st_mtime, reverse=True)[:5])
+
+    recuperadas = 0
+    carreras_actuales = {
+        _clave_carrera_suave(nombre_carrera_canonico(c["nombre"])): int(c["id"])
+        for c in query("SELECT id, nombre FROM carreras")
+    }
+    planes_por_car: Dict[int, set] = {}
+    for p in query("SELECT carrera_id, codigo, nombre FROM planes_estudio"):
+        planes_por_car.setdefault(int(p["carrera_id"]), set()).add(
+            (str(p.get("codigo") or "").strip(), normalizar(p.get("nombre")))
+        )
+
+    for bk in candidatos:
+        if not bk.exists() or bk.resolve() == DB_PATH.resolve():
+            continue
+        try:
+            conn = sqlite3.connect(bk, timeout=10)
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                """SELECT c.nombre AS carrera, p.codigo, p.nombre, p.unidad_credito,
+                          p.horas_teoria, p.horas_practica, p.ciclo, p.opcionalidad,
+                          p.tecnica, p.prelacion
+                   FROM planes_estudio p
+                   JOIN carreras c ON c.id = p.carrera_id"""
+            ).fetchall()
+            conn.close()
+        except Exception:
+            continue
+
+        for r in rows:
+            canon = nombre_carrera_canonico(r["carrera"])
+            if canon not in CARRERAS_CANONICAS:
+                continue
+            clave_car = _clave_carrera_suave(canon)
+            car_id = carreras_actuales.get(clave_car)
+            if car_id is None:
+                car_id = get_or_create_carrera_segura(canon, permitir_crear=True)
+                if car_id is None:
+                    continue
+                carreras_actuales[clave_car] = car_id
+
+            cod = str(r["codigo"] or "").strip()
+            nom = " ".join(str(r["nombre"] or "").strip().split())
+            if not nom:
+                continue
+            k_plan = (cod, normalizar(nom))
+            vistos = planes_por_car.setdefault(car_id, set())
+            if k_plan in vistos:
+                continue
+            uc = int(r["unidad_credito"] or 0)
+            ht = int(r["horas_teoria"] or 0)
+            hp = int(r["horas_practica"] or 0)
+            cic = str(r["ciclo"] or "").strip()
+            opc = str(r["opcionalidad"] or "").strip()
+            tec = str(r["tecnica"] or "").strip()
+            prel = str(r["prelacion"] or "").strip()
+            execute(
+                """INSERT INTO planes_estudio
+                   (carrera_id,codigo,nombre,unidad_credito,horas_teoria,horas_practica,
+                    ciclo,opcionalidad,tecnica,prelacion)
+                   VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                (car_id, cod, nom, uc, ht, hp, cic, opc, tec, prel),
+            )
+            get_or_create_materia(nom, car_id, cod, cic or "1er Semestre", uc)
+            vistos.add(k_plan)
+            recuperadas += 1
+    return recuperadas
+
+
+def sanear_carreras_duplicadas() -> Dict[str, Any]:
+    respaldo = respaldar_bd("antes_sanear")
+    stats: Dict[str, Any] = {
+        "carreras_fusionadas": 0,
+        "carreras_vacias_eliminadas": 0,
+        "materias_fusionadas": 0,
+        "carreras_renombradas": 0,
+        "respaldo": str(respaldo.name) if respaldo else "",
+    }
+    try:
+        carreras = query("SELECT id, nombre, facultad_id, codigo FROM carreras ORDER BY id")
+        if not carreras:
+            return stats
+
+        planes_cnt: Dict[int, int] = {}
+        for p in query("SELECT carrera_id FROM planes_estudio"):
+            cid = int(p["carrera_id"])
+            planes_cnt[cid] = planes_cnt.get(cid, 0) + 1
+        mats_cnt: Dict[int, int] = {}
+        for m in query("SELECT carrera_id FROM materias"):
+            cid = int(m["carrera_id"])
+            mats_cnt[cid] = mats_cnt.get(cid, 0) + 1
+
+        grupos: Dict[str, List[Dict]] = {}
+        for c in carreras:
+            canon = nombre_carrera_canonico(c["nombre"])
+            clave = _clave_carrera_suave(canon)
+            grupos.setdefault(clave, []).append(c)
+
+        for clave, lista in grupos.items():
+            lista.sort(key=lambda c: (
+                -planes_cnt.get(int(c["id"]), 0),
+                -mats_cnt.get(int(c["id"]), 0),
+                int(c["id"]),
+            ))
+            keep = lista[0]
+            keep_id = int(keep["id"])
+            nombre_canon = nombre_carrera_canonico(keep["nombre"])
+
+            if (len(lista) == 1
+                    and nombre_canon not in CARRERAS_CANONICAS
+                    and planes_cnt.get(keep_id, 0) == 0
+                    and mats_cnt.get(keep_id, 0) == 0):
+                execute("DELETE FROM carreras WHERE id=?", (keep_id,))
+                stats["carreras_vacias_eliminadas"] += 1
+                continue
+
+            for dup in lista[1:]:
+                dup_id = int(dup["id"])
+                planes_keep = query(
+                    "SELECT id, codigo, nombre, unidad_credito, horas_teoria, horas_practica, ciclo "
+                    "FROM planes_estudio WHERE carrera_id=?",
+                    (keep_id,),
+                )
+                mapa_plan = {
+                    (str(p.get("codigo") or "").strip(), normalizar(p.get("nombre"))): p
+                    for p in planes_keep
+                }
+                for p in query("SELECT * FROM planes_estudio WHERE carrera_id=?", (dup_id,)):
+                    pid = int(p["id"])
+                    k_plan = (str(p.get("codigo") or "").strip(), normalizar(p.get("nombre")))
+                    if k_plan in mapa_plan:
+                        ex = mapa_plan[k_plan]
+                        uc = int(ex.get("unidad_credito") or 0) or int(p.get("unidad_credito") or 0)
+                        ht = int(ex.get("horas_teoria") or 0) or int(p.get("horas_teoria") or 0)
+                        hp = int(ex.get("horas_practica") or 0) or int(p.get("horas_practica") or 0)
+                        cic = (ex.get("ciclo") or "") or (p.get("ciclo") or "")
+                        execute(
+                            "UPDATE planes_estudio SET unidad_credito=?, horas_teoria=?, "
+                            "horas_practica=?, ciclo=? WHERE id=?",
+                            (uc, ht, hp, cic, int(ex["id"])),
+                        )
+                        execute("DELETE FROM planes_estudio WHERE id=?", (pid,))
+                    else:
+                        execute("UPDATE planes_estudio SET carrera_id=? WHERE id=?", (keep_id, pid))
+                        mapa_plan[k_plan] = p
+
+                mats_keep = query("SELECT id, nombre FROM materias WHERE carrera_id=?", (keep_id,))
+                mapa_mat = {normalizar(m["nombre"]): int(m["id"]) for m in mats_keep}
+                for m in query("SELECT id, nombre FROM materias WHERE carrera_id=?", (dup_id,)):
+                    mid = int(m["id"])
+                    km = normalizar(m["nombre"])
+                    if km in mapa_mat:
+                        _fusionar_materia_en(mid, mapa_mat[km])
+                        stats["materias_fusionadas"] += 1
+                    else:
+                        execute("UPDATE materias SET carrera_id=? WHERE id=?", (keep_id, mid))
+                        mapa_mat[km] = mid
+
+                execute("DELETE FROM carreras WHERE id=?", (dup_id,))
+                stats["carreras_fusionadas"] += 1
+
+            mats_finales = query("SELECT id, nombre FROM materias WHERE carrera_id=? ORDER BY id", (keep_id,))
+            vistos_m: Dict[str, int] = {}
+            for m in mats_finales:
+                km = normalizar(m["nombre"])
+                mid = int(m["id"])
+                if km in vistos_m:
+                    _fusionar_materia_en(mid, vistos_m[km])
+                    stats["materias_fusionadas"] += 1
+                else:
+                    vistos_m[km] = mid
+
+            fac_id = get_or_create("facultades", "nombre", facultad_de_carrera(nombre_canon))
+            if keep["nombre"] != nombre_canon or int(keep["facultad_id"]) != fac_id:
+                execute("UPDATE carreras SET nombre=?, facultad_id=? WHERE id=?",
+                        (nombre_canon, fac_id, keep_id))
+                stats["carreras_renombradas"] += 1
+    except Exception:
+        restaurar_bd(respaldo)
+        raise
+    return stats
 
 
 def _borrar_tablas(tablas: List[str]) -> None:
@@ -755,17 +1433,12 @@ def _borrar_tablas(tablas: List[str]) -> None:
 
 
 def limpiar_carga_academica() -> None:
-    """Borra solo clases, fichas de carga y disponibilidades.
-
-    Conserva carreras, docentes, materias, pensum, facultades y ambientes:
-    es la acción del botón «Vaciar datos», que permite regenerar el horario
-    sin perder los catálogos ya importados.
-    """
+    respaldar_bd("antes_vaciar")
     _borrar_tablas(["asignaciones_horario", "carga_academica", "disponibilidades"])
 
 
 def clear_all_data(keep_salones: bool = True) -> None:
-    """Borrado total de catálogos y carga (no lo usa la interfaz)."""
+    respaldar_bd("antes_borrar_todo")
     tablas = ["asignaciones_horario", "carga_academica", "disponibilidades",
               "planes_estudio", "materias", "profesores", "carreras", "facultades"]
     if not keep_salones:

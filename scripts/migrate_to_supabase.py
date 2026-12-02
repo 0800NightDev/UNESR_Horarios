@@ -22,7 +22,7 @@ from app import db, importers, pdf_importers, scheduler  # noqa: E402
 # Orden respetando dependencias (Padres primero)
 TABLAS = ["facultades", "carreras", "salones", "profesores", "disponibilidades",
           "planes_estudio", "materias", "carga_academica", "asignaciones_horario",
-          "configuracion"]
+          "configuracion", "usuarios"]
 
 FK = {
     "carreras": {"facultad_id": "facultades"},
